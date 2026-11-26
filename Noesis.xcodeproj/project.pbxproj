@@ -1,0 +1,41 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+CA0000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/LocalLibrary.swift"; sourceTree = "<group>"; };
+CB0000000000000000000014 = { isa = PBXBuildFile; fileRef = CA0000000000000000000014; };
+CA0000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/TutorConnection.swift"; sourceTree = "<group>"; };
+CB0000000000000000000015 = { isa = PBXBuildFile; fileRef = CA0000000000000000000015; };
+CA0000000000000000000010 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/StudyWorkspace.swift"; sourceTree = "<group>"; };
+CB0000000000000000000010 = { isa = PBXBuildFile; fileRef = CA0000000000000000000010; };
+CA0000000000000000000011 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/StudyVoice.swift"; sourceTree = "<group>"; };
+CB0000000000000000000011 = { isa = PBXBuildFile; fileRef = CA0000000000000000000011; };
+CA0000000000000000000012 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/StudyCapture.swift"; sourceTree = "<group>"; };
+CB0000000000000000000012 = { isa = PBXBuildFile; fileRef = CA0000000000000000000012; };
+CA0000000000000000000013 = { isa = PBXFileReference; lastKnownFileType = folder; path = "App/StudyUI"; sourceTree = "<group>"; };
+CB0000000000000000000013 = { isa = PBXBuildFile; fileRef = CA0000000000000000000013; };
+5A99E2A8F6694A7E37B43F49 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/DraftStore.swift"; sourceTree = "<group>"; };
+4FFF97D0C878D0F85E382D60 = { isa = PBXBuildFile; fileRef = 5A99E2A8F6694A7E37B43F49; };
+6E495117A3372421F9CE23EE = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/InkCodec.swift"; sourceTree = "<group>"; };
+43E66491EE3D11E437D0A66E = { isa = PBXBuildFile; fileRef = 6E495117A3372421F9CE23EE; };
+5504CC07669E5671726CFA65 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/NoesisApp.swift"; sourceTree = "<group>"; };
+8A8A701A1753B68D9E24CF4A = { isa = PBXBuildFile; fileRef = 5504CC07669E5671726CFA65; };
+09B052FB0F5D3F0A0C64FB41 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/PencilBoardController.swift"; sourceTree = "<group>"; };
+F45951E37C71A1A13862320A = { isa = PBXBuildFile; fileRef = 09B052FB0F5D3F0A0C64FB41; };
+A1A695299B5367B081B0E4CE = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/NoesisCore/Notebook.swift"; sourceTree = "<group>"; };
+1C37315524DB6133364AB2AD = { isa = PBXBuildFile; fileRef = A1A695299B5367B081B0E4CE; };
+CC5001A20000000000000001 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "App/Assets.xcassets"; sourceTree = "<group>"; };
+CC5001A20000000000000002 = { isa = PBXBuildFile; fileRef = CC5001A20000000000000001; };
+A8792157CB4F27FB949C035F = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Noesis.app; sourceTree = BUILT_PRODUCTS_DIR; };
+AD936FCBED631FA67E05C3EA = { isa = PBXGroup; children = (CA0000000000000000000014,CA0000000000000000000015,CA0000000000000000000010,CA0000000000000000000011,CA0000000000000000000012,CA0000000000000000000013,5A99E2A8F6694A7E37B43F49,6E495117A3372421F9CE23EE,5504CC07669E5671726CFA65,09B052FB0F5D3F0A0C64FB41,A1A695299B5367B081B0E4CE,CC5001A20000000000000001,0A3E27B8CA818264D75C8D81); sourceTree = "<group>"; };
+0A3E27B8CA818264D75C8D81 = { isa = PBXGroup; children = (A8792157CB4F27FB949C035F); name = Products; sourceTree = "<group>"; };
+878A52FC5FF6A57D50B7B870 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (4FFF97D0C878D0F85E382D60,43E66491EE3D11E437D0A66E,8A8A701A1753B68D9E24CF4A,F45951E37C71A1A13862320A,CB0000000000000000000014,CB0000000000000000000015,CB0000000000000000000010,CB0000000000000000000011,CB0000000000000000000012,1C37315524DB6133364AB2AD); runOnlyForDeploymentPostprocessing = 0; };
+E2AA269EB967A8853A258BFA = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+41D311A605520FC7B8B9A980 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (CB0000000000000000000013,CC5001A20000000000000002); runOnlyForDeploymentPostprocessing = 0; };
+2B23A31EEC75B029432F2445 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SWIFT_VERSION = 5.0; }; };
+EDDA600A3F771F810A8065C9 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 3; MARKETING_VERSION = 0.3.0; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate a question to your study tutor."; INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your spoken question into editable text on this iPad."; PRODUCT_BUNDLE_IDENTIFIER = app.noesis.learning; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 2; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = Noesis; INFOPLIST_KEY_LSRequiresIPhoneOS = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+07CA1E69F6068DEA30A4DA6B = { isa = XCBuildConfiguration; name = Release; buildSettings = { CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SWIFT_VERSION = 5.0; }; };
+594BCDCC96599D88EF772A08 = { isa = XCBuildConfiguration; name = Release; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 3; MARKETING_VERSION = 0.3.0; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate a question to your study tutor."; INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your spoken question into editable text on this iPad."; PRODUCT_BUNDLE_IDENTIFIER = app.noesis.learning; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 2; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = Noesis; INFOPLIST_KEY_LSRequiresIPhoneOS = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; };
+1922B098E983995960BE56B0 = { isa = XCConfigurationList; buildConfigurations = (2B23A31EEC75B029432F2445,07CA1E69F6068DEA30A4DA6B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+6FA5FFADD6E6A4C127CEE419 = { isa = XCConfigurationList; buildConfigurations = (EDDA600A3F771F810A8065C9,594BCDCC96599D88EF772A08); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+34A04005BCAF206EEC990BD9 = { isa = PBXNativeTarget; buildConfigurationList = 6FA5FFADD6E6A4C127CEE419; buildPhases = (878A52FC5FF6A57D50B7B870,E2AA269EB967A8853A258BFA,41D311A605520FC7B8B9A980); buildRules = (); dependencies = (); name = Noesis; productName = Noesis; productReference = A8792157CB4F27FB949C035F; productType = "com.apple.product-type.application"; };
+244210E48437B6556980A702 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; }; buildConfigurationList = 1922B098E983995960BE56B0; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base); mainGroup = AD936FCBED631FA67E05C3EA; productRefGroup = 0A3E27B8CA818264D75C8D81; projectDirPath = ""; projectRoot = ""; targets = (34A04005BCAF206EEC990BD9); };
+}; rootObject = 244210E48437B6556980A702; }

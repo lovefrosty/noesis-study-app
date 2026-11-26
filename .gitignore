@@ -1,0 +1,23 @@
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.xcarchive
+*.p12
+*.mobileprovision
+
+node_modules/
+dist/
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.cer
+*.db
+*.sqlite*
+*.xcresult
+.DS_Store
+Noesis export/

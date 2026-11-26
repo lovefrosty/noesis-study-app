@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'">
+<title>Study tutor</title><link rel="stylesheet" href="study.css">
+<main><h1 id="problem"></h1><section id="history" aria-label="This problem"></section>
+<figure hidden id="preview"><img id="crop" alt="Frozen selection from your notebook"><figcaption>Attached work</figcaption></figure>
+<label for="draft">Your question or step</label><textarea id="draft" rows="2" maxlength="1800" placeholder="Ask about this step…"></textarea>
+<div class="actions"><button id="ask">Ask</button><button id="attach">Circle work</button><button id="voice">Dictate</button></div>
+<div class="actions"><button id="steps">Show steps</button><button id="another">Try another</button><button id="listen">Listen</button></div>
+<details><summary>Study actions</summary><label for="reason">Why does your step work?</label><textarea id="reason" rows="2" maxlength="1200"></textarea><label id="aidLabel" hidden><select id="confidence" aria-label="Review confidence"><option value="">Confidence…</option><option value="sure">Sure</option><option value="unsure">Unsure</option><option value="guessing">Guessing</option></select><input id="aid" type="checkbox"> I tried this review from memory, before looking at help.</label><div class="actions"><button id="check">Check my step</button><button id="hint">Hint</button><button id="set">Use draft as problem</button><button id="clear">Remove attachment</button></div></details>
+<div class="actions" id="rating" hidden><span>Rate your recall</span><button data-grade="1">Again</button><button data-grade="2">Hard</button><button data-grade="3">Good</button></div><button id="observe" class="quiet"></button><p id="status" role="status"></p></main>
+<script src="session.js"></script><script src="workspace.js"></script></html>

@@ -1,0 +1,13 @@
+{
+  "name": "noesis-study-app",
+  "version": "0.3.0",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "tutor": "node service/tutor.mjs",
+    "test": "node --test Tests/study-session.test.cjs Tests/tutor-service.test.mjs",
+    "test:browser": "node Tests/study-browser.cjs"
+  },
+  "dependencies": { "@anthropic-ai/sdk": "0.82.0" },
+  "devDependencies": { "playwright": "1.56.1" }
+}
