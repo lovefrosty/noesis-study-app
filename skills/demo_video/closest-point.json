@@ -1,0 +1,500 @@
+{
+  "schemaVersion": "noesis_demo_shot_list_v1",
+  "shotListId": "closest-point.v1",
+  "status": "proposal",
+  "template": {
+    "id": "horizontal_projection",
+    "version": "1.0.0"
+  },
+  "concept": {
+    "label": "Find the closest point",
+    "conceptRef": "noesis:wiki:concept:horizontal-projection",
+    "conceptRefStatus": "unresolved",
+    "competencyId": null,
+    "course": "Linear algebra"
+  },
+  "level": "novice",
+  "aspect": "16:9",
+  "durationS": 23,
+  "fps": 30,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "marginPx": 112
+  },
+  "misconception": {
+    "misconceptionId": "horizontal_projection.origin",
+    "statement": "A common guess is to connect P to the origin.",
+    "derivation": "contrast",
+    "basis": "design_hypothesis",
+    "evidenceRefs": [
+      "noesis:claim:2e3ca28256eda0e13ec9fc2f"
+    ]
+  },
+  "data": {
+    "params": {
+      "point": [
+        3,
+        4
+      ]
+    },
+    "derived": {
+      "foot": [
+        3,
+        0
+      ],
+      "distance": 4,
+      "originDistance": 5
+    },
+    "provenance": "Original coordinates. Distances follow from the Pythagorean theorem."
+  },
+  "claims": [
+    {
+      "claimId": "noesis:claim:64814f26383456c0b5a235b4",
+      "proposition": "A point on the horizontal axis has coordinates (x, 0).",
+      "role": "context",
+      "sourcePackageId": "horizontal-projection-02db62df",
+      "chunkId": "horizontal-projection-02db62df:chunk-0001",
+      "chunkSha256": "sha256:02db62df499150d521e9f05ac7c583e4101eb32976d81bb9f9b9aff34ded3b5e",
+      "quote": "A point on the horizontal axis has coordinates (x, 0).",
+      "support": "direct",
+      "sourceReviewState": "example",
+      "note": null
+    },
+    {
+      "claimId": "noesis:claim:953c9bd31ac87b554c64ace9",
+      "proposition": "For the point (3, 4), the vertical segment to (3, 0) has length 4.",
+      "role": "teaches",
+      "sourcePackageId": "horizontal-projection-02db62df",
+      "chunkId": "horizontal-projection-02db62df:chunk-0001",
+      "chunkSha256": "sha256:02db62df499150d521e9f05ac7c583e4101eb32976d81bb9f9b9aff34ded3b5e",
+      "quote": "For the point (3, 4), the vertical segment to (3, 0) has length 4.",
+      "support": "direct",
+      "sourceReviewState": "example",
+      "note": null
+    },
+    {
+      "claimId": "noesis:claim:2e3ca28256eda0e13ec9fc2f",
+      "proposition": "The segment to the origin has length 5. Any horizontal displacement adds a positive squared distance.",
+      "role": "contrast",
+      "sourcePackageId": "horizontal-projection-02db62df",
+      "chunkId": "horizontal-projection-02db62df:chunk-0001",
+      "chunkSha256": "sha256:02db62df499150d521e9f05ac7c583e4101eb32976d81bb9f9b9aff34ded3b5e",
+      "quote": "The segment to the origin has length 5. Any horizontal displacement adds a positive squared distance.",
+      "support": "direct",
+      "sourceReviewState": "example",
+      "note": null
+    }
+  ],
+  "prediction": {
+    "prompt": "Sketch P = (3, 4). Where on the horizontal axis would you place the closest point?",
+    "pauseAtS": 3
+  },
+  "transfer": {
+    "prompt": "Now use P = (−2, 5). Mark its closest point on the horizontal axis and label the distance.",
+    "referenceAnswer": "The foot is (−2, 0). The vertical distance is 5. Every other point adds a horizontal displacement.",
+    "revealPolicy": "after_first_attempt"
+  },
+  "shots": [
+    {
+      "shotId": "s1",
+      "beat": "hook",
+      "t0": 0,
+      "t1": 3,
+      "caption": {
+        "text": "P is at (3, 4). Which point on the horizontal axis is closest?",
+        "sizePx": 46
+      },
+      "intent": "P is at (3, 4). Which point on the horizontal axis is closest?",
+      "claimIds": [
+        "noesis:claim:64814f26383456c0b5a235b4"
+      ],
+      "carry": [],
+      "elements": [
+        {
+          "id": "axes",
+          "primitive": "axes",
+          "region": "stage",
+          "style": "structure",
+          "spec": {
+            "xRange": [
+              -1,
+              6
+            ],
+            "yRange": [
+              -1,
+              6
+            ],
+            "equalScale": true,
+            "grid": true,
+            "tickStep": 1
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 0,
+              "t1": 0.7,
+              "ease": "in_out_sine"
+            }
+          ]
+        },
+        {
+          "id": "point",
+          "primitive": "point",
+          "region": "stage",
+          "style": "subject",
+          "spec": {
+            "at": [
+              3,
+              4
+            ]
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 0.7,
+              "t1": 1.5,
+              "ease": "in_out_sine"
+            }
+          ]
+        },
+        {
+          "id": "label",
+          "primitive": "label",
+          "region": "stage",
+          "style": "subject",
+          "spec": {
+            "anchor": [
+              3,
+              4
+            ],
+            "offsetPx": [
+              18,
+              -32
+            ],
+            "text": "P = (3, 4)",
+            "sizePx": 40
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 1.5,
+              "t1": 2.6,
+              "ease": "in_out_sine"
+            }
+          ]
+        }
+      ],
+      "cues": []
+    },
+    {
+      "shotId": "s2",
+      "beat": "setup",
+      "t0": 3,
+      "t1": 8,
+      "caption": {
+        "text": "Q moves along the axis from (0, 0) to (5, 0). Its height stays zero.",
+        "sizePx": 46
+      },
+      "intent": "Q moves along the axis from (0, 0) to (5, 0). Its height stays zero.",
+      "claimIds": [
+        "noesis:claim:64814f26383456c0b5a235b4"
+      ],
+      "carry": [
+        "axes",
+        "point",
+        "label"
+      ],
+      "elements": [
+        {
+          "id": "probe",
+          "primitive": "point",
+          "region": "stage",
+          "style": "derived",
+          "spec": {
+            "at": [
+              0,
+              0
+            ]
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 3,
+              "t1": 4,
+              "ease": "in_out_sine"
+            },
+            {
+              "verb": "move",
+              "t0": 4,
+              "t1": 7,
+              "ease": "in_out_sine",
+              "to": {
+                "at": [
+                  5,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "link",
+          "primitive": "segment",
+          "region": "stage",
+          "style": "structure",
+          "spec": {
+            "from": [
+              3,
+              4
+            ],
+            "to": {
+              "ref": "probe"
+            },
+            "dashed": true
+          },
+          "motion": [
+            {
+              "verb": "draw",
+              "t0": 3.3,
+              "t1": 4.3,
+              "ease": "in_out_sine"
+            }
+          ]
+        },
+        {
+          "id": "candidate",
+          "primitive": "equation",
+          "region": "rail",
+          "style": "ink",
+          "spec": {
+            "text": "Q = (x, 0)",
+            "slot": 1,
+            "sizePx": 52
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 6.6,
+              "t1": 7.8,
+              "ease": "in_out_sine"
+            }
+          ]
+        }
+      ],
+      "cues": []
+    },
+    {
+      "shotId": "s3",
+      "beat": "mechanism",
+      "t0": 8,
+      "t1": 15,
+      "caption": {
+        "text": "Q slides to (3, 0). The vertical segment from P to Q has length 4.",
+        "sizePx": 46
+      },
+      "intent": "Q slides to (3, 0). The vertical segment from P to Q has length 4.",
+      "claimIds": [
+        "noesis:claim:953c9bd31ac87b554c64ace9"
+      ],
+      "carry": [
+        "axes",
+        "point",
+        "label",
+        "probe",
+        "link",
+        "candidate"
+      ],
+      "elements": [
+        {
+          "id": "drop",
+          "primitive": "segment",
+          "region": "stage",
+          "style": "derived",
+          "spec": {
+            "from": [
+              3,
+              4
+            ],
+            "to": [
+              3,
+              0
+            ]
+          },
+          "motion": [
+            {
+              "verb": "draw",
+              "t0": 10.5,
+              "t1": 12.5,
+              "ease": "in_out_sine"
+            }
+          ]
+        },
+        {
+          "id": "distance",
+          "primitive": "equation",
+          "region": "rail",
+          "style": "ink",
+          "spec": {
+            "text": "PQ = 4",
+            "slot": 2,
+            "sizePx": 52
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 12.5,
+              "t1": 14.3,
+              "ease": "in_out_sine"
+            }
+          ]
+        }
+      ],
+      "cues": [
+        {
+          "target": "probe",
+          "verb": "move",
+          "t0": 8,
+          "t1": 10.5,
+          "ease": "in_out_sine",
+          "to": {
+            "at": [
+              3,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "shotId": "s4",
+      "beat": "contrast",
+      "t0": 15,
+      "t1": 20,
+      "caption": {
+        "text": "The dashed diagonal to the origin measures 5. The vertical segment measures 4.",
+        "sizePx": 46
+      },
+      "intent": "The dashed diagonal to the origin measures 5. The vertical segment measures 4.",
+      "claimIds": [
+        "noesis:claim:2e3ca28256eda0e13ec9fc2f"
+      ],
+      "carry": [
+        "axes",
+        "point",
+        "label",
+        "probe",
+        "drop",
+        "distance"
+      ],
+      "elements": [
+        {
+          "id": "guess",
+          "primitive": "segment",
+          "region": "stage",
+          "style": "guess",
+          "spec": {
+            "from": [
+              3,
+              4
+            ],
+            "to": [
+              0,
+              0
+            ],
+            "dashed": true
+          },
+          "motion": [
+            {
+              "verb": "draw",
+              "t0": 15,
+              "t1": 17.2,
+              "ease": "in_out_sine"
+            }
+          ]
+        },
+        {
+          "id": "hypotenuse",
+          "primitive": "equation",
+          "region": "rail",
+          "style": "ink",
+          "spec": {
+            "text": "√(9 + 16) = 5",
+            "slot": 3,
+            "sizePx": 52
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 17.2,
+              "t1": 19.4,
+              "ease": "in_out_sine"
+            }
+          ]
+        }
+      ],
+      "cues": []
+    },
+    {
+      "shotId": "s5",
+      "beat": "close",
+      "t0": 20,
+      "t1": 23,
+      "caption": {
+        "text": "The closest point is (3, 0). Moving sideways adds squared distance.",
+        "sizePx": 46
+      },
+      "intent": "The closest point is (3, 0). Moving sideways adds squared distance.",
+      "claimIds": [
+        "noesis:claim:953c9bd31ac87b554c64ace9",
+        "noesis:claim:2e3ca28256eda0e13ec9fc2f"
+      ],
+      "carry": [
+        "axes",
+        "point",
+        "label",
+        "probe",
+        "drop",
+        "distance"
+      ],
+      "elements": [
+        {
+          "id": "result",
+          "primitive": "equation",
+          "region": "rail",
+          "style": "ink",
+          "spec": {
+            "text": "Q = (3, 0)",
+            "slot": 1,
+            "sizePx": 52
+          },
+          "motion": [
+            {
+              "verb": "fade_in",
+              "t0": 20,
+              "t1": 21.6,
+              "ease": "in_out_sine"
+            }
+          ]
+        }
+      ],
+      "cues": [
+        {
+          "target": "drop",
+          "verb": "pulse",
+          "t0": 21.6,
+          "t1": 23,
+          "ease": "in_out_sine"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "author": "Noesis example",
+    "verifier": null,
+    "humanReviewer": null,
+    "decision": null,
+    "timestamp": null
+  },
+  "openQuestions": []
+}

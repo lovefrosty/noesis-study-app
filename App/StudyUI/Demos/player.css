@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font: -apple-system-body; font-family: system-ui, sans-serif; }
+body { margin: 0; color: CanvasText; background: Canvas; }
+main { max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere; }
+h1 { font-size: 1.5rem; line-height: 1.15; margin: .2rem 0 1rem; }
+h2 { font-size: 1.1rem; }
+figure { margin: 0; }
+img, video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fcfcfb; }
+figcaption, p { line-height: 1.45; }
+figcaption { margin: .6rem 0 1rem; }
+button, select { font: inherit; min-height: 44px; padding: .45rem .7rem; border-radius: .55rem; }
+.controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+[hidden] { display: none !important; }

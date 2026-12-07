@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'">
+<title>Visual lessons</title><link rel="stylesheet" href="player.css">
+</head>
+<body><main>
+<label for="lessons" id="picker" hidden>Choose a lesson</label><select id="lessons" hidden></select>
+<h1 id="title">Visual lessons</h1>
+<figure><img id="still" alt=""><video id="film" controls playsinline preload="none" aria-label="Lesson animation" hidden></video>
+<figcaption id="caption"></figcaption></figure>
+<section id="predict"><h2>Predict on your page</h2><p id="question"></p><button id="attempt">I've drawn my prediction</button></section>
+<section id="explore" hidden><div class="controls"><button id="mode"></button><button id="prev">Previous frame</button><button id="next">Next frame</button></div>
+<button id="finish">Try the follow-up</button></section>
+<section id="transfer" hidden><h2>Try it on your page</h2><p id="followup"></p><button id="compare">I've tried it · compare answers</button><p id="answer" hidden></p></section>
+<p id="message" role="status"></p>
+</main><script src="catalog.js"></script><script src="closest-point.v1/lesson.js"></script><script src="player.js"></script>
+</body></html>

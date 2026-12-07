@@ -13,7 +13,9 @@ import UniformTypeIdentifiers
     private var localRequest:Task<[String:Any],Error>?
     private let packet:PagePacket, send:Transport?, saveReview:ReviewSave?, cancelTransport:()->Void
     private let source:[String:Any]?, folder:URL
-    private let tabs=UISegmentedControl(items:["Reference","Learn"]), ask=UIButton(type:.system)
+    private let tabs=UISegmentedControl(items:["Reference","Learn","Demos"]), ask=UIButton(type:.system)
+    private var demoView: WKWebView!
+    private var demoURL: URL?
     private let problemLabel=UILabel()
     private let header=UIStackView(), reference=PDFView(), learn=UITextView(), learnActions=UIButton(type:.system)
     private let panel=UIView(), titleBar=UIView(), grip=UIView(), divider=UIView(), hint=UIButton(type:.system)
@@ -73,6 +75,7 @@ import UniformTypeIdentifiers
         let config=WKWebViewConfiguration();config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"study")
         tutor=WKWebView(frame:.zero,configuration:config);tutor.navigationDelegate=self;tutor.isOpaque=false
+        tutor.accessibilityIdentifier = "study-tutor"
         panel.addSubview(tutor);panel.addSubview(titleBar);panel.addSubview(grip)
         let heading=UILabel();heading.text="Tutor";heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
         let close=button("Close"){[weak self] in self?.setOpen(false)};close.sizeToFit();close.frame=CGRect(x:0,y:0,width:64,height:44);close.autoresizingMask=[.flexibleLeftMargin];titleBar.addSubview(close)
@@ -86,6 +89,15 @@ import UniformTypeIdentifiers
         let bundle=Bundle.main
         #endif
         studyURL=bundle.url(forResource:"index",withExtension:"html",subdirectory:"StudyUI")
+        let demoConfig = WKWebViewConfiguration()
+        demoConfig.websiteDataStore = .nonPersistent()
+        demoConfig.allowsInlineMediaPlayback = true
+        demoConfig.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "demoProgress")
+        demoView = WKWebView(frame: .zero, configuration: demoConfig)
+        demoView.navigationDelegate = self
+        demoView.accessibilityIdentifier = "study-demos"
+        demoURL = studyURL?.deletingLastPathComponent().appendingPathComponent("Demos/index.html")
+        view.insertSubview(demoView, belowSubview: divider)
         board.flushStudyBeforeClose = {[weak self] in
             guard let self else{return}
             if self.loaded {
@@ -128,6 +140,7 @@ import UniformTypeIdentifiers
         reference.frame=left
         if let destination {reference.go(to:destination)}
         if !initialPDFPosition && left.width>0 {initialPDFPosition=true;restoreReference()}
+        demoView.frame = CGRect(x: left.minX, y: top, width: left.width, height: max(1, height))
         learn.frame=left;learnActions.frame=CGRect(x:area.minX,y:top,width:width,height:44)
         divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:height)
         nav.view.frame=CGRect(x:divider.frame.maxX,y:top,width:max(1,area.maxX-divider.frame.maxX),height:height)
@@ -165,7 +178,19 @@ import UniformTypeIdentifiers
         },completion:{_ in self.panel.isHidden = !self.open})
     }
     @objc private func changeTab(){
-        let reading=tabs.selectedSegmentIndex==0;reference.isHidden = !reading;learn.isHidden=reading
+        let showingDemos = tabs.selectedSegmentIndex == 2
+        let reading = tabs.selectedSegmentIndex == 0
+        reference.isHidden = !reading
+        learn.isHidden = tabs.selectedSegmentIndex != 1
+        learnActions.isHidden = showingDemos
+        if !showingDemos && !demoView.isHidden { demoView.pauseAllMediaPlayback() }
+        demoView.isHidden = !showingDemos
+        if showingDemos {
+            if demoView.url == nil, let url = demoURL {
+                demoView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            }
+            return
+        }
         learnActions.setTitle(reading ? "Reference PDF ▾":"Current problem ▾",for:.normal)
         if reading{
             learnActions.menu=UIMenu(children:[
@@ -264,7 +289,9 @@ import UniformTypeIdentifiers
         reference.go(to:PDFDestination(page:page,at:CGPoint(x:v["x"] ?? 0,y:v["y"] ?? 0)))
     }
     private func stopVoice(){voice.stop();event("voiceStopped",true)}
-    @objc private func inactive(){stopVoice();invalidate();event("active",false);saveReference()}
+    @objc private func inactive(){
+        demoView?.pauseAllMediaPlayback()
+        stopVoice();invalidate();event("active",false);saveReference()}
     @objc private func activeAgain(){event("active",true);changeTab()}
     private func invalidate(){validRequest=UUID();localRequest?.cancel();cancelTransport();observationInFlight=false}
     override func viewDidDisappear(_ animated:Bool){
@@ -274,6 +301,7 @@ import UniformTypeIdentifiers
     func shutdown(){
         guard sessionOpen else{return};sessionOpen=false;inactive();observationClock?.invalidate();network.cancel();board.cancelCircle()
         tutor.configuration.userContentController.removeScriptMessageHandler(forName:"study",contentWorld:.page)
+        demoView?.configuration.userContentController.removeScriptMessageHandler(forName:"demoProgress",contentWorld:.page)
         NotificationCenter.default.removeObserver(self)
     }
     private func event(_ kind:String,_ value:Any){
@@ -281,10 +309,36 @@ import UniformTypeIdentifiers
         tutor.callAsyncJavaScript("return await window.studyEvent(kind,value)",arguments:["kind":kind,"value":value],in:nil,in:.page){_ in}
     }
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
-        decisionHandler(action.targetFrame?.isMainFrame==true && action.request.url==studyURL ? .allow:.cancel)
+        decisionHandler(action.targetFrame?.isMainFrame==true && action.request.url==(webView === demoView ? demoURL : studyURL) ? .allow:.cancel)
     }
-    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){invalidate();if let url=studyURL {tutor.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())}}
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
+        if webView === demoView {
+            if !demoView.isHidden, let url = demoURL { demoView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
+            return
+        }
+        invalidate();if let url=studyURL {tutor.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())}}
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
+        if message.name == "demoProgress" {
+            guard sessionOpen, message.webView === demoView, message.frameInfo.isMainFrame,
+                  message.frameInfo.request.url?.standardizedFileURL == demoURL?.standardizedFileURL,
+                  let args = message.body as? [String: Any] else { replyHandler(nil, "Invalid demo window."); return }
+            do {
+                let file = folder.appendingPathComponent("demo-progress.json")
+                var saved: [String: Int] = [:]
+                if FileManager.default.fileExists(atPath: file.path) {
+                    saved = try JSONDecoder().decode([String: Int].self, from: Data(contentsOf: file))
+                }
+                if args["action"] as? String == "load" { replyHandler(saved, nil); return }
+                guard args["action"] as? String == "save", let id = args["id"] as? String,
+                      id.range(of: "^[a-z0-9][a-z0-9.-]{2,100}$", options: .regularExpression) != nil,
+                      let phase = args["phase"] as? Int, (1...3).contains(phase),
+                      phase <= (saved[id] ?? 0) + 1 else { replyHandler(nil, "Invalid demo progress."); return }
+                saved[id] = max(saved[id] ?? 0, phase)
+                try JSONEncoder().encode(saved).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                replyHandler(true, nil)
+            } catch { replyHandler(nil, error.localizedDescription) }
+            return
+        }
         guard sessionOpen,message.frameInfo.isMainFrame,message.webView===tutor,message.frameInfo.request.url?.standardizedFileURL==studyURL?.standardizedFileURL,
               let args=message.body as? [String:Any],let action=args["action"] as? String else{replyHandler(nil,"Invalid study window.");return}
         Task{

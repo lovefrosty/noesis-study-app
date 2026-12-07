@@ -43,7 +43,7 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try await Task.sleep(nanoseconds:1_000_000_000)
         let views=all(host.view)
         let pdf=views.compactMap{$0 as? PDFView}.first!,tabs=views.compactMap{$0 as? UISegmentedControl}.first!
-        let web=views.compactMap{$0 as? WKWebView}.first!,canvas=all(board.view).compactMap{$0 as? PKCanvasView}.first!
+        let web=views.compactMap{$0 as? WKWebView}.first{$0.accessibilityIdentifier=="study-tutor"}!,canvas=all(board.view).compactMap{$0 as? PKCanvasView}.first!
         let ask=views.compactMap{$0 as? UIButton}.first{$0.accessibilityLabel=="Open tutor"}!
         func js(_ code:String) async throws->Any? {try await web.callAsyncJavaScript(code,arguments:[:],in:nil,contentWorld:.page)}
         func until(_ expression:String) async throws {
@@ -85,6 +85,26 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(try await js("return document.getElementById('crop').src") as? String==frozen,"Attachment mutated")
         try require(try await js("return document.getElementById('draft').value") as? String=="Next unfinished question","Unfinished input lost")
         try require(pdf.currentDestination?.page===destination.page && abs((pdf.currentDestination?.point.y ?? 0)-destination.point.y)<1,"Reference position changed")
+        tabs.selectedSegmentIndex=2;tabs.sendActions(for:.valueChanged)
+        let demo=views.compactMap{$0 as? WKWebView}.first{$0 !== web}!
+        func demoJS(_ code:String) async throws -> Any? {
+            try await demo.callAsyncJavaScript(code,arguments:[:],in:nil,contentWorld:.page)
+        }
+        for _ in 0..<120 {
+            if (try? await demoJS("return document.getElementById('title')?.textContent")) as? String == "Find the closest point" { break }
+            try await Task.sleep(nanoseconds:50_000_000)
+        }
+        try require(try await demoJS("return film.hidden && byId('answer').hidden && byId('still').naturalWidth > 0") as? Bool == true,"Demo poster or prediction gate failed")
+        _=try await demoJS("await advance(1); film.load()")
+        for _ in 0..<100 {
+            if (try? await demoJS("return film.videoWidth")) as? Int == 1920 { break }
+            try await Task.sleep(nanoseconds:50_000_000)
+        }
+        try require(try await demoJS("return film.videoWidth === 1920 && Math.abs(film.duration - 23) < .1") as? Bool == true,"Bundled H.264 could not be decoded")
+        _=try await demoJS("await advance(2); await advance(3)")
+        try require(try await demoJS("return !byId('answer').hidden") as? Bool == true,"Follow-up answer stayed hidden")
+        tabs.selectedSegmentIndex=0;tabs.sendActions(for:.valueChanged)
+        try require(canvas.drawing.strokes.count == 3 && canvas.zoomScale == zoom,"Switching out of Demos changed Pencil ink")
         let file=directory.appendingPathComponent("source.txt")
         try Data("Synthetic reference for export.".utf8).write(to:file)
         host.documentPicker(UIDocumentPickerViewController(forOpeningContentTypes:[.plainText]),didPickDocumentsAt:[file])
@@ -103,6 +123,11 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         let graph=try JSONDecoder().decode(HistoryGraph.self,from:Data(contentsOf:output.appendingPathComponent("learning-graph.json")))
         try require(graph.nodes.contains{$0.label=="Linear equations"} && graph.edges.contains{$0.kind=="studiesTopic"},"Missing exported graph topic")
         let exported=output.appendingPathComponent(book.id)
+        let progressFile=exported.appendingPathComponent("study/demo-progress.json")
+        let progress=try JSONDecoder().decode([String:Int].self,from:Data(contentsOf:progressFile))
+        try require(progress["closest-point.v1"] == 3,"Export lost this page's demo progress")
+        print("Native demo passed: poster, prediction, 23-second H.264, transfer, ink and exported page progress.")
+
         try require(UIImage(contentsOfFile:exported.appendingPathComponent("handwriting.png").path) != nil,"Missing handwriting preview")
         let recovered=try JSONDecoder().decode(NativeDraft.self,from:Data(contentsOf:exported.appendingPathComponent("ink.json")))
         try require(try PKDrawing(data:recovered.drawing).strokes.count==3,"Export lost editable ink")

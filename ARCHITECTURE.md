@@ -47,3 +47,9 @@ A session links to studied problems. Each problem links to its evidence and can 
 ## Verification boundaries
 
 Swift core tests cover portable data and geometry. Mac Catalyst checks exercise native framework interactions and reopen exported evidence. JavaScript tests cover session provenance, observation gating, and authenticated relay streaming. Browser tests drive the bundled tutor UI with a simulated bridge. Actual Pencil contact, device signing, and the learner’s HTTPS connection require an iPad trial.
+
+## Offline visual lessons
+
+The authoring checker validates a declarative shot list against its schema and exact source chunks. The build-time renderer evaluates the Canvas timeline at 30 frames per second and encodes the frames with FFmpeg. The iPad bundle contains reviewed media or an original bundled example, static beat images, prompts and captions. The player runs without the authoring toolchain or a tutor service.
+
+StudyWorkspace keeps the Demos web view beside the existing PencilKit controller. A dedicated script-message handler checks the bundled page URL and accepts only progress reads and ordered phase updates. The page's study folder stores demo-progress.json, which the existing notebook export copies alongside the ink. These flags record the learner's progress through a demonstration and carry no mastery score.

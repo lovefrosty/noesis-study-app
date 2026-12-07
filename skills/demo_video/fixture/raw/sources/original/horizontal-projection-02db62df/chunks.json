@@ -1,0 +1,8 @@
+[
+  {
+    "id": "horizontal-projection-02db62df:chunk-0001",
+    "artifactId": "horizontal-projection-02db62df",
+    "text": "A point on the horizontal axis has coordinates (x, 0). For the point (3, 4), the vertical segment to (3, 0) has length 4. The segment to the origin has length 5. Any horizontal displacement adds a positive squared distance.",
+    "hash": "sha256:02db62df499150d521e9f05ac7c583e4101eb32976d81bb9f9b9aff34ded3b5e"
+  }
+]

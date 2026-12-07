@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "noesis:schema:demo-shot-list:v1",
+  "title": "Noesis demonstration shot list v1",
+  "description": "The decision layer of a demonstration: which claims are taught, in which beats, with which closed primitives and motions. It is data a reviewer reads, never code. A template produces it from approved parameters; the renderer draws it as a pure function of time. All times are absolute seconds from the start of the video.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "shotListId", "status", "template", "concept", "level", "aspect", "durationS", "fps", "canvas", "misconception", "data", "claims", "prediction", "transfer", "shots", "review", "openQuestions"],
+  "properties": {
+    "schemaVersion": { "const": "noesis_demo_shot_list_v1" },
+    "shotListId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{2,100}$" },
+    "status": { "enum": ["proposal", "verified", "human_reviewed", "published", "retired"], "description": "Mirrors the Lesson Blueprint v1 lifecycle (docs/lesson-blueprint-v1.md). Only published shot lists may reach a learner." },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{2,40}$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    },
+    "concept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "conceptRef", "conceptRefStatus", "competencyId", "course"],
+      "properties": {
+        "label": { "type": "string", "maxLength": 90 },
+        "conceptRef": { "type": "string", "pattern": "^noesis:wiki:concept:[a-z0-9-]{2,120}$", "description": "Canonical wiki concept identity format from docs/canonical-assertion-provenance-contract.md." },
+        "conceptRefStatus": { "enum": ["resolved", "unresolved"], "description": "unresolved = no wiki/concepts page exists yet; the demo binds to source chunks directly." },
+        "competencyId": { "type": ["string", "null"], "description": "Learning-pack competency id (e.g. energy-v1-c03) when the concept belongs to a reviewed pack." },
+        "course": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "level": { "enum": ["novice", "developing", "fluent"], "description": "Lesson Blueprint v1 learnerStage vocabulary. A presentation level for this demo, not a stored learner attribute." },
+    "aspect": { "enum": ["16:9", "1:1"] },
+    "durationS": { "type": "number", "minimum": 15, "maximum": 30 },
+    "fps": { "const": 30 },
+    "canvas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "marginPx"],
+      "properties": {
+        "width": { "enum": [1920, 1080] },
+        "height": { "const": 1080 },
+        "marginPx": { "const": 112 }
+      }
+    },
+    "misconception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["misconceptionId", "statement", "derivation", "basis", "evidenceRefs"],
+      "properties": {
+        "misconceptionId": { "type": "string", "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$", "description": "<template>.<slug>; one of the template's closed misconception set." },
+        "statement": { "type": "string", "maxLength": 200, "description": "The wrong belief, phrased as a common guess, never as a claim about this learner." },
+        "derivation": { "enum": ["causal_reversal", "omitted_link", "boundary_failure", "category_error", "contrast"], "description": "Allowed derivations from .agents/skills/design-lesson-misconceptions." },
+        "basis": { "enum": ["design_hypothesis", "learner_evidence"] },
+        "evidenceRefs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/claimId" } }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["params", "derived", "provenance"],
+      "properties": {
+        "params": { "type": "object", "description": "The template's parameter surface. Every value must sit inside the template's declared bounds." },
+        "derived": { "type": "object", "description": "Values the template computes from params and draws. Recorded so a reviewer can check them without running code." },
+        "provenance": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimId", "proposition", "role", "sourcePackageId", "chunkId", "chunkSha256", "quote", "support", "sourceReviewState", "note"],
+        "properties": {
+          "claimId": { "$ref": "#/$defs/claimId" },
+          "proposition": { "type": "string", "maxLength": 240 },
+          "role": { "enum": ["teaches", "contrast", "context"] },
+          "sourcePackageId": { "type": "string", "pattern": "^[a-z0-9-]+-[a-f0-9]{8}$" },
+          "chunkId": { "type": "string", "pattern": "^[a-z0-9-]+:chunk-\\d{4}$" },
+          "chunkSha256": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+          "quote": { "type": "string", "minLength": 8, "maxLength": 300, "description": "Exact substring of the chunk text after Unicode NFKC and whitespace normalization." },
+          "support": { "enum": ["direct", "partial"] },
+          "sourceReviewState": { "type": "string", "description": "Copied from the source package manifest reviewState at authoring time." },
+          "note": { "type": ["string", "null"], "maxLength": 300 }
+        }
+      }
+    },
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "pauseAtS"],
+      "properties": {
+        "prompt": { "type": "string", "maxLength": 200, "description": "One qualitative question shown on the poster before playback. Must not contain its answer." },
+        "pauseAtS": { "type": "number", "minimum": 0 }
+      }
+    },
+    "transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "referenceAnswer", "revealPolicy"],
+      "properties": {
+        "prompt": { "type": "string", "maxLength": 300 },
+        "referenceAnswer": { "type": "string", "maxLength": 400, "description": "Server-side only. The manifest carries its hash, never the text." },
+        "revealPolicy": { "const": "after_first_attempt" }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["shotId", "beat", "t0", "t1", "claimIds", "intent", "carry", "elements", "cues", "caption"],
+        "properties": {
+          "shotId": { "type": "string", "pattern": "^s[0-9]{1,2}$" },
+          "beat": { "enum": ["hook", "setup", "mechanism", "contrast", "close"] },
+          "t0": { "type": "number", "minimum": 0 },
+          "t1": { "type": "number", "minimum": 0 },
+          "claimIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/claimId" } },
+          "intent": { "type": "string", "maxLength": 240, "description": "What the learner should notice in this shot, for the reviewer." },
+          "carry": { "type": "array", "items": { "type": "string" }, "description": "Element ids from earlier shots that stay on screen. Anything not carried fades out over the first 0.3 s of this shot." },
+          "elements": { "type": "array", "items": { "$ref": "#/$defs/element" } },
+          "cues": { "type": "array", "items": { "$ref": "#/$defs/cue" }, "description": "Motions applied to carried elements during this shot." },
+          "caption": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "sizePx"],
+            "properties": {
+              "text": { "type": "string", "maxLength": 140 },
+              "sizePx": { "type": "integer", "minimum": 44 }
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["author", "verifier", "humanReviewer", "decision", "timestamp"],
+      "properties": {
+        "author": { "type": ["string", "null"] },
+        "verifier": { "type": ["string", "null"] },
+        "humanReviewer": { "type": ["string", "null"] },
+        "decision": { "enum": [null, "approved", "changes_requested", "rejected"] },
+        "timestamp": { "type": ["string", "null"] }
+      }
+    },
+    "openQuestions": { "type": "array", "items": { "type": "string", "maxLength": 400 } }
+  },
+  "$defs": {
+    "claimId": { "type": "string", "pattern": "^noesis:claim:[a-f0-9]{24}$" },
+    "ease": { "enum": ["linear", "in_out_cubic", "out_cubic", "in_out_sine"] },
+    "verb": { "enum": ["fade_in", "draw", "grow", "move", "morph", "pulse", "dim", "fade_out"] },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verb", "t0", "t1", "ease"],
+      "properties": {
+        "verb": { "$ref": "#/$defs/verb" },
+        "t0": { "type": "number", "minimum": 0 },
+        "t1": { "type": "number", "minimum": 0 },
+        "ease": { "$ref": "#/$defs/ease" },
+        "to": { "type": "object", "description": "Target spec values for move/morph; same keys as the element spec." }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "verb", "t0", "t1", "ease"],
+      "properties": {
+        "target": { "type": "string" },
+        "verb": { "$ref": "#/$defs/verb" },
+        "t0": { "type": "number", "minimum": 0 },
+        "t1": { "type": "number", "minimum": 0 },
+        "ease": { "$ref": "#/$defs/ease" },
+        "to": { "type": "object" }
+      }
+    },
+    "element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "primitive", "region", "style", "spec", "motion"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,30}$" },
+        "primitive": { "enum": ["axes", "point", "vector", "segment", "line", "curve", "region", "bar", "brace", "label", "equation"], "description": "Eleven element primitives. The twelfth, caption, is drawn only from shot.caption." },
+        "region": { "enum": ["stage", "rail"] },
+        "style": { "enum": ["subject", "derived", "structure", "guess", "ink", "muted"], "description": "Theme tokens from docs/design-system.md, implemented in services/demo-render/noesis_demo/theme.py (PROPOSED). Bridge orange is not available to demos." },
+        "spec": { "type": "object" },
+        "motion": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/motion" } }
+      }
+    }
+  }
+}
