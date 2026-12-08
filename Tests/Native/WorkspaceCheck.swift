@@ -13,18 +13,38 @@ private final class TestPan:UIPanGestureRecognizer {
     override var state:UIGestureRecognizer.State {get{phase} set{phase=newValue}}
     override func translation(in view:UIView?)->CGPoint{delta}
 }
+// The window server can size a Catalyst window independently of the iPad viewport.
+// Embed the real controllers in fixed point sizes for repeatable layout comparisons.
+@MainActor private func qaViewport(_ child: UIViewController) -> UIViewController {
+    guard let profile = ProcessInfo.processInfo.environment["NOESIS_QA_LAYOUT"] else { return child }
+    let wrapper = UIViewController()
+    wrapper.loadViewIfNeeded()
+    wrapper.addChild(child)
+    let size: CGSize
+    switch profile {
+    case "portrait": size = CGSize(width: 768, height: 1024)
+    case "narrow": size = CGSize(width: 375, height: 768)
+    default: size = CGSize(width: 1024, height: 768)
+    }
+    wrapper.setOverrideTraitCollection(UITraitCollection(preferredContentSizeCategory: profile == "large-type" ? .accessibilityExtraLarge : .large), forChild: child)
+    child.view.frame = CGRect(origin: .zero, size: size)
+    wrapper.view.addSubview(child.view)
+    child.view.autoresizingMask = []
+    child.didMove(toParent: wrapper)
+    return wrapper
+}
 private struct WorkspaceCheckHost:UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController:UIViewController,context:Context){}
     func makeUIViewController(context:Context)->UIViewController {
         let id=String(repeating:"d",count:64),key=id+"/l/"+UUID().uuidString
         let packet=PagePacket(version:1,session:UUID().uuidString,fingerprint:String(repeating:"1",count:64),
-            key:key,title:"Synthetic notebook",page:3,content:PageContent(notes:"",strokes:[],bounds:BoardRect(x:0,y:0,width:800,height:1080)),
+            key:key,title:"Synthetic notebook",page:3,content:PageContent(notes:"PRIVATE-NOTE-73A1",strokes:[],bounds:BoardRect(x:0,y:0,width:800,height:1080)),
             source:SourceSize(width:800,height:1080),image:"data:image/png;base64,",remotePage:7)
         do {
             let directory=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let board=try PencilBoardController(packet:packet,commit:nil,localPaper:true,draftDirectory:directory.appendingPathComponent("drafts"),close:{})
-            let host=try StudyWorkspace(board:board,packet:packet,studyDirectory:directory.appendingPathComponent("study"),send:{body,_ in
-                try await Task.sleep(nanoseconds:500_000_000)
+            let host=try StudyWorkspace(board:board,packet:packet,studyDirectory:directory.appendingPathComponent("study"),voice:StudyVoice(renderToBuffer:true),send:{body,_ in
+                try await Task.sleep(nanoseconds:1_300_000_000)
                 let c=body["context"] as! [String:Any]
                 precondition(c["page"] as? Int==7 && c["pageImage"] as? String=="")
                 return ["model":"synthetic","source":["page":7,"documentId":id,"contentHash":c["contentHash"]!],
@@ -34,10 +54,34 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
                 do {try await Self.run(host,board,packet,directory);try FileManager.default.removeItem(at:directory);print("Native workspace passed: reference page 2, notebook page 3 (remote 7), two-stroke crop, three strokes after pending reply, PDF destination, draft, and zoom preserved across Learn and tutor resize.");exit(0)}
                 catch{print("Native workspace failed: "+error.localizedDescription);exit(1)}
             }
-            return host
+            return qaViewport(host)
         }catch{fatalError(error.localizedDescription)}
     }
     @MainActor static func run(_ host:StudyWorkspace,_ board:PencilBoardController,_ packet:PagePacket,_ directory:URL) async throws {
+        let captures = ProcessInfo.processInfo.environment["NOESIS_QA_SCREENSHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        func capture(_ name: String, _ view: UIView) throws {
+            guard let captures else { return }
+            try FileManager.default.createDirectory(at: captures, withIntermediateDirectories: true)
+            view.layoutIfNeeded()
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
+                view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+            }
+            guard let png = image.pngData() else { throw StudyError.message("Missing screenshot: " + name) }
+            try png.write(to: captures.appendingPathComponent(name + ".png"))
+        }
+        func captureHome(_ name: String, _ overview: LibraryOverview) async throws {
+            guard captures != nil, let scene = host.view.window?.windowScene else { return }
+            let preview = UIHostingController(rootView: NoesisHome(previewBooks: overview.lastBook.map { [$0] } ?? [], previewOverview: overview))
+            let window = UIWindow(windowScene: scene)
+            window.frame = host.view.window!.frame
+            window.rootViewController = qaViewport(preview)
+            window.isHidden = false
+            defer { window.isHidden = true }
+            try await Task.sleep(nanoseconds: 250_000_000)
+            try capture(name, preview.view)
+        }
         func all(_ view:UIView)->[UIView]{[view]+view.subviews.flatMap(all)}
         func require(_ ok:Bool,_ message:String)throws{if !ok{throw StudyError.message(message)}}
         try await Task.sleep(nanoseconds:1_000_000_000)
@@ -51,13 +95,36 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
             throw StudyError.message("Timed out waiting for "+expression)
         }
         try await until("document.getElementById('problem')?.textContent")
+        _=try await js("await window.studyEvent('problem', 'Solve 2x + 3 = 11.');")
+        try await until("document.getElementById('problem').textContent.includes('2x')")
         pdf.go(to:pdf.document!.page(at:1)!)
         let destination=pdf.currentDestination!,zoom=canvas.zoomScale,offset=canvas.contentOffset
         func ink(_ x:Double)->PortableStroke{
-            PortableStroke(id:"ink-"+String(x),tool:"pen",color:"#263348",width:4,points:[[x,40,1],[x,85,1]])
+            let points: [[Double]]
+            switch x {
+            case 40: points=[[32,49,1],[39,42,1],[47,43,1],[50,49,1],[49,55,1],[31,78,1],[51,78,1]]
+            case 60: points=[[58,61,1],[76,80,1],[68,71,1],[76,60,1],[58,80,1]]
+            default: points=[[85,66,1],[96,66,1]]
+            }
+            return PortableStroke(id:"ink-"+String(x),tool:"pen",color:"#263348",width:3,points:points)
         }
-        let codec=InkCodec(),geometry=BoardGeometry(bounds:packet.content.bounds)
+        let codec=InkCodec(),geometry=board.testGeometry
         canvas.drawing=codec.drawing([ink(40),ink(60)],geometry:geometry)
+        try await captureHome("01-first-launch", LibraryOverview())
+        try capture("02-writing",host.view)
+        let shared = board.pagePDF()
+        if let captures { try shared.write(to:captures.appendingPathComponent("shared-page.pdf")) }
+        guard let pagePDF = PDFDocument(data: shared), pagePDF.pageCount == 1, let page = pagePDF.page(at: 0) else {
+            throw StudyError.message("Sharing did not produce exactly one readable page")
+        }
+        try require(page.annotations.isEmpty && !(pagePDF.string ?? "").contains("PRIVATE-NOTE"), "Private material in shared PDF")
+        let raster = page.thumbnail(of: CGSize(width:400,height:540), for: .mediaBox)
+        try require(StudyCaptureCheck.hasInk(raster), "Shared page lost the visible ink")
+        var returning = LibraryOverview()
+        returning.lastBook = LocalBook(id:UUID().uuidString,title:"Linear equations")
+        returning.lastProblem = "Why subtract 3?"
+        returning.thumbnail = canvas.drawing.image(from:canvas.drawing.bounds.insetBy(dx:-8,dy:-8),scale:2)
+        try await captureHome("05-returning",returning)
         ask.sendActions(for:.touchUpInside)
         _ = try await js("document.getElementById('attach').click()")
         for _ in 0..<50 {if all(board.view).contains(where:{$0 is CircleOverlay}){break};try await Task.sleep(nanoseconds:20_000_000)}
@@ -66,13 +133,25 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         circle.finished?(rect)
         try require(!all(board.view).contains(where:{$0 is CircleOverlay}),"Circle still intercepts contacts")
         try await until("!document.getElementById('preview').hidden")
+        _=try await js("""
+        const speech=document.getElementById('speakReplies');
+        if(!speech.checked)speech.click();
+        const select=document.getElementById('speechVoice');
+        select.value='gentle';select.dispatchEvent(new Event('change'));
+        const original=window.studyEvent;
+        window.studyEvent=(kind,value)=>{if(kind==='speechEnded')window.finishedSpeech=value;return original(kind,value)};
+        """)
+        try capture("03-selected-step",host.view)
         let frozen=try await js("return document.getElementById('crop').src") as! String
         _=try await js("const d=document.getElementById('draft');d.value='Why subtract 3?';d.dispatchEvent(new Event('input'));document.getElementById('ask').click()")
-        try await until("document.getElementById('ask').disabled")
+        try await until("document.getElementById('status').textContent.includes('Working')")
         canvas.drawing=codec.drawing([ink(40),ink(60),ink(80)],geometry:geometry)
+        try capture("04-answer-in-progress",host.view)
         tabs.selectedSegmentIndex=1;tabs.sendActions(for:.valueChanged)
         _=try await js("const d=document.getElementById('draft');d.value='Next unfinished question';d.dispatchEvent(new Event('input'))")
         try await until("document.getElementById('history').textContent.includes('What did you subtract')")
+        try await until("typeof window.finishedSpeech==='string'")
+        try await until("document.getElementById('listen').textContent==='Listen'")
         tabs.selectedSegmentIndex=0;tabs.sendActions(for:.valueChanged)
         let panel=web.superview!,before=panel.frame
         for (selector,delta) in [("movePanel:",CGPoint(x:-45,y:-32)),("resizePanel:",CGPoint(x:-24,y:-18))]{
@@ -85,6 +164,12 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(try await js("return document.getElementById('crop').src") as? String==frozen,"Attachment mutated")
         try require(try await js("return document.getElementById('draft').value") as? String=="Next unfinished question","Unfinished input lost")
         try require(pdf.currentDestination?.page===destination.page && abs((pdf.currentDestination?.point.y ?? 0)-destination.point.y)<1,"Reference position changed")
+        let originalDemoPreference = StudyWorkspace.OptionalTool.demos.enabled
+        defer { host.setTool(.demos, enabled: originalDemoPreference) }
+        host.setTool(.demos, enabled: false)
+        try require(tabs.numberOfSegments == 2, "Disabled Demos occupies a tab")
+        host.setTool(.demos, enabled: true)
+        try require(tabs.numberOfSegments == 3, "Enabled Demos tab missing")
         tabs.selectedSegmentIndex=2;tabs.sendActions(for:.valueChanged)
         let demo=views.compactMap{$0 as? WKWebView}.first{$0 !== web}!
         func demoJS(_ code:String) async throws -> Any? {
@@ -103,7 +188,9 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(try await demoJS("return film.videoWidth === 1920 && Math.abs(film.duration - 23) < .1") as? Bool == true,"Bundled H.264 could not be decoded")
         _=try await demoJS("await advance(2); await advance(3)")
         try require(try await demoJS("return !byId('answer').hidden") as? Bool == true,"Follow-up answer stayed hidden")
-        tabs.selectedSegmentIndex=0;tabs.sendActions(for:.valueChanged)
+        host.setTool(.demos, enabled: false)
+        try require(tabs.selectedSegmentIndex == 0 && !pdf.isHidden && demo.isHidden, "Hiding Demos must return to the reference")
+        try require(try await js("return document.getElementById('draft').value") as? String == "Next unfinished question","Toggling Demos lost the tutor draft")
         try require(canvas.drawing.strokes.count == 3 && canvas.zoomScale == zoom,"Switching out of Demos changed Pencil ink")
         let file=directory.appendingPathComponent("source.txt")
         try Data("Synthetic reference for export.".utf8).write(to:file)
@@ -134,5 +221,22 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(try Data(contentsOf:exported.appendingPathComponent("study/References/source.txt"))==Data(contentsOf:file),"Reference export changed original")
         print("Native local export passed: imported text rendered; original bytes, three editable strokes, PNG and learning graph topic recovered.")
         host.shutdown()
+    }
+}
+
+private enum StudyCaptureCheck {
+    static func hasInk(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage else { return false }
+        let width = source.width, height = source.height
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return bytes.filter { $0 < 128 }.count >= 6
+        }
     }
 }

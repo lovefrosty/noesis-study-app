@@ -2,10 +2,19 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'">
 <title>Study tutor</title><link rel="stylesheet" href="study.css">
 <main><h1 id="problem"></h1><section id="history" aria-label="This problem"></section>
-<figure hidden id="preview"><img id="crop" alt="Frozen selection from your notebook"><figcaption>Attached work</figcaption></figure>
+<figure hidden id="preview"><img id="crop" alt="Frozen selection from your notebook"><figcaption id="cropCaption">Selected area</figcaption><div id="selectionActions"></div></figure>
 <label for="draft">Your question or step</label><textarea id="draft" rows="2" maxlength="1800" placeholder="Ask about this step…"></textarea>
-<div class="actions"><button id="ask">Ask</button><button id="attach">Circle work</button><button id="voice">Dictate</button></div>
-<div class="actions"><button id="steps">Show steps</button><button id="another">Try another</button><button id="listen">Listen</button></div>
-<details><summary>Study actions</summary><label for="reason">Why does your step work?</label><textarea id="reason" rows="2" maxlength="1200"></textarea><label id="aidLabel" hidden><select id="confidence" aria-label="Review confidence"><option value="">Confidence…</option><option value="sure">Sure</option><option value="unsure">Unsure</option><option value="guessing">Guessing</option></select><input id="aid" type="checkbox"> I tried this review from memory, before looking at help.</label><div class="actions"><button id="check">Check my step</button><button id="hint">Hint</button><button id="set">Use draft as problem</button><button id="clear">Remove attachment</button></div></details>
-<div class="actions" id="rating" hidden><span>Rate your recall</span><button data-grade="1">Again</button><button data-grade="2">Hard</button><button data-grade="3">Good</button></div><button id="observe" class="quiet"></button><p id="status" role="status"></p></main>
-<script src="session.js"></script><script src="workspace.js"></script></html>
+<div class="actions" id="composerActions"><button id="ask">Ask</button><button id="quickVoice" hidden>Ask by voice</button><button id="attach">Circle work</button><button id="listen" hidden>Listen</button></div>
+<div class="actions" id="practiceShortcuts" hidden><button id="steps">Show steps</button><button id="another">Try another</button></div>
+<details id="prediction" hidden><summary>Possible question about my work</summary><button id="suggestion"></button></details>
+<details id="studyActions"><summary>Study actions</summary><div class="actions"><label><input type="checkbox" id="speakReplies"> Speak replies</label><label>Voice <select id="speechVoice"><option value="default">System voice</option></select></label></div>
+<label><input type="checkbox" id="interruptible"> Stop when I speak <small>(mic during playback)</small></label>
+<button id="attachReference">Attach selected reference text</button>
+<details id="referenceEntry"><summary>Enter a reference excerpt</summary>
+<label for="referenceLocator">Source or page</label><input id="referenceLocator" maxlength="120" placeholder="Handout, page 2">
+<label for="referenceText">Selected wording</label><textarea id="referenceText" rows="2" maxlength="500"></textarea>
+<button id="saveReference">Attach excerpt</button></details>
+<div id="referencePreview" hidden><p id="quotedReference"></p><button id="removeReference">Remove excerpt</button></div>
+<button id="observe" class="quiet"></button><button id="voice">Dictate an editable draft</button><label for="reason">Why does your step work?</label><textarea id="reason" rows="2" maxlength="1200"></textarea><label id="aidLabel" hidden><select id="confidence" aria-label="Review confidence"><option value="">Confidence…</option><option value="sure">Sure</option><option value="unsure">Unsure</option><option value="guessing">Guessing</option></select><input id="aid" type="checkbox"> I tried this review from memory, before looking at help.</label><div class="actions"><button id="hint">Give me a hint</button><button id="check">Check my step</button><button id="explain">Explain this step</button><button id="solution">Show solution</button><button id="demo" hidden>Show closest-point demo</button><button id="set">Use draft as problem</button><button id="clear">Remove attachment</button></div></details>
+<div class="actions" id="rating" hidden><span>Rate your recall</span><button data-grade="1">Again</button><button data-grade="2">Hard</button><button data-grade="3">Good</button></div><p id="status" role="status"></p></main>
+<script src="tutor-policy.js"></script><script src="session.js"></script><script src="workspace.js"></script></html>

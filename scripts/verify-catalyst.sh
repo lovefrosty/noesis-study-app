@@ -26,7 +26,7 @@ PY
 fi
 swiftc -typecheck "${flags[@]}" App/*.swift Sources/NoesisCore/*.swift
 controllers=(App/DraftStore.swift App/InkCodec.swift App/StudyCapture.swift)
-for check in StudyInkCheck WorkspaceCheck; do
+for check in StudyInkCheck WorkspaceCheck LibraryCheck; do
   bundle="$scratch/$check.app/Contents"
   mkdir -p "$bundle/MacOS" "$bundle/Resources"
   cp -R App/StudyUI "$bundle/Resources/"
@@ -38,9 +38,16 @@ folder, name = sys.argv[1:]
  CFBundleVersion='2',CFBundlePackageType='APPL',UIDeviceFamily=[2])))
 PY
   if [[ "$check" == "WorkspaceCheck" ]]; then
-    controllers+=(App/LocalLibrary.swift App/TutorConnection.swift App/StudyVoice.swift App/StudyWorkspace.swift App/PencilBoardController.swift)
+    flags+=(-D NOESIS_UI_QA)
+    controllers+=(App/NoesisApp.swift App/LocalLibrary.swift App/TutorConnection.swift App/StudyVoice.swift App/StudyWorkspace.swift App/PencilBoardController.swift)
   fi
   swiftc "${flags[@]}" "${controllers[@]}" Sources/NoesisCore/*.swift "Tests/Native/$check.swift" -o "$bundle/MacOS/$check"
   codesign -s - --force "$scratch/$check.app"
-  "$bundle/MacOS/$check"
+  if [[ "$check" == WorkspaceCheck && -n "${NOESIS_QA_SCREENSHOTS:-}" ]]; then
+    for layout in landscape portrait narrow large-type; do
+      NOESIS_QA_LAYOUT="$layout" NOESIS_QA_SCREENSHOTS="$NOESIS_QA_SCREENSHOTS/$layout" "$bundle/MacOS/$check"
+    done
+  else
+    "$bundle/MacOS/$check"
+  fi
 done

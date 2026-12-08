@@ -7,6 +7,8 @@ const crop={image:'data:image/jpeg;base64,YWJj',hash:'b'.repeat(64),rect};
 function clock(){
   let now=0,captures=0,sends=0,signals=0;
   const s=S.create('doc/r/7'), gate=new S.Observation(()=>now);
+  assert.equal(s.paused,true);
+  s.paused=false; // The learner enabled observation for this test.
   const args={s,rev:1,active:true,online:true,region:rect,busy:false,lastEdit:10,
     capture:async()=>{captures++;return crop},send:async()=>{sends++;return {title:'Hint available',body:'Why subtract from both sides?'}},
     valid:()=>true,signal:()=>signals++};
@@ -73,4 +75,37 @@ test('saved learning graph retains practice, original work, assistance and later
     assert.ok(graph.edges.some(e=>e.from===from&&e.to===to&&e.kind===kind));
   }
   assert.equal(new Set(graph.nodes.map(n=>n.id)).size,graph.nodes.length);
+});
+
+test('quiet prediction separates the suggested learner question from the requested hint',async()=>{
+  const c=clock(),signals=[];c.at(120000);
+  await c.gate.sample({...c.args,send:async()=>({title:'Hint available',body:'Possible question: Why subtract three?\nUndo the constant on each side.'}),signal:(...s)=>signals.push(s)});
+  assert.deepEqual(signals,[['Undo the constant on each side.','Why subtract three?']]);
+  assert.deepEqual(c.s.problems[0].events,[]);
+});
+
+test('reference and graph evidence are bounded to an explicit turn on this problem',()=>{
+  const state=S.create('page'), t=S.stamp(state,3), problem=S.current(state);
+  problem.reference={locator:'Handout p2',text:'A'.repeat(700)};
+  S.record(state,t,'attempt','learner '+ 'x'.repeat(202));
+  S.record(state,t,'solution','prior help');
+  S.record(state,t,'explanation','own reasoning');
+  const ask=S.payload(state,t,'explain',source,crop,'Why?'), observe=S.payload(state,t,'observe',source,crop,'');
+  assert.equal(ask.study.reference.text.length,500);
+  assert.equal(ask.study.evidence.length,3);assert(ask.study.evidence.every(e=>e.length<=200));
+  assert.equal(observe.study.evidence,undefined);assert.equal(observe.study.reference,undefined);
+  S.add(state,S.algebra(1));
+  const fresh=S.payload(state,S.stamp(state,3),'ask',source,crop,'Why?');
+  assert.deepEqual(fresh.study.evidence,[]);assert.equal(fresh.study.reference,undefined);
+});
+
+test('changed-cue review and same-problem retry cannot be confused in the graph',()=>{
+  const state=S.create('page'), original=S.current(state);
+  const fresh=S.reviewProblem(state,original);assert.notEqual(original.prompt,fresh.prompt);
+  assert.equal(fresh.reviewOf,original.id);assert.equal(fresh.reviewCue,'changed example');
+  S.add(state,fresh);
+  assert.equal(S.learningGraph(state).edges.find(e=>e.from===fresh.id&&e.kind==='reviewOf').cue,'changed example');
+  const handout=S.problem('Explain this recorded outcome.');
+  const repeat=S.reviewProblem(state,handout);
+  assert.equal(repeat.prompt,handout.prompt);assert.equal(repeat.reviewCue,'same problem');
 });

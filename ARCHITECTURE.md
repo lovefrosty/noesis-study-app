@@ -12,7 +12,7 @@ flowchart LR
   Board -->|Selected crop| Tutor[Study tutor]
   Tutor --> Session[Local session and learning graph]
   Tutor -->|HTTPS| Relay[Owner-operated relay]
-  Relay -->|Bounded turn| Provider[Anthropic API]
+  Relay -->|Bounded turn| Provider[Configured tutor provider]
   Provider -->|Stream| Relay
   Relay -->|NDJSON| Tutor
   Reference --> Export[Files export]
@@ -36,9 +36,9 @@ The app excludes its local library directory from OS backup. Export from the hom
 
 The native host accepts requests from its bundled tutor document, checks the session, problem, and page, and passes the bounded request to the configured HTTPS endpoint. An explicit selection freezes a handwriting crop. Later pen strokes can continue separately. Background observation checks activity, connectivity, changed ink and the selected region. An observation crop is transient.
 
-The relay binds to loopback and expects an HTTPS front end. It validates the bearer token against configured hashes, limits concurrent and daily requests per tester, checks attachment size and digest, and streams newline-delimited JSON. Ordinary questions can display partial text. Structured teaching actions use the completed result. The client checks the result’s page and crop identity before recording it. A stale reply is discarded, and a failed request leaves the question and attachment available for retry.
+The relay binds to loopback behind TLS. A funded deployment uses OpenAI for the tutor and optional speech. It validates the bearer token against configured hashes, limits concurrent and daily requests per tester, checks attachment size and digest, and streams newline-delimited JSON. The relay buffers provider output until it passes the shared versioned policy. The client checks complete content, its turn receipt and attachment identity before rendering or speaking. The client checks the result’s page and crop identity before recording it. A stale reply is discarded, and a failed request leaves the question and attachment available for retry.
 
-The relay keeps per-process usage counters. Restart resets those counters. Provider billing limits belong on the provider account. Operating the HTTPS front end also requires configuring its logging and buffering. [Deployment details](service/README.md)
+The funded relay reserves the configured cost of each text or speech request in a persistent SQLite ledger before dispatch. Daily call counts and per-tester and pilot budgets survive restarts. The operator sizes reservations against the selected provider and model. Operating the HTTPS front end also requires configuring its logging and buffering. [Deployment details](service/README.md)
 
 ## What a graph edge means
 
@@ -48,8 +48,21 @@ A session links to studied problems. Each problem links to its evidence and can 
 
 Swift core tests cover portable data and geometry. Mac Catalyst checks exercise native framework interactions and reopen exported evidence. JavaScript tests cover session provenance, observation gating, and authenticated relay streaming. Browser tests drive the bundled tutor UI with a simulated bridge. Actual Pencil contact, device signing, and the learner’s HTTPS connection require an iPad trial.
 
+Device voices use AVSpeechSynthesizer. Selecting a hosted voice routes only the requested reply text to the funded speech endpoint. UserDefaults stores the playback preference and voice choice. Dictation has priority over playback. The client can start the first sentence from a complete validated frame carrying the expected turn receipt, source page and crop hash. The funded relay buffers provider tokens until validation finishes. The final validated reply supplies the remaining text. Transports that only return complete responses use final-only playback. Stopping, dictating, changing problems, closing the panel and leaving the app invalidate automatic speech for that turn. Only completed study events enter the graph. Quiet observation can prepare a question and hint in memory until the learner requests it or the selected work changes.
+
+Optional hands-free interruption uses the muted input of an Apple voice-processing audio engine during playback. A speech-start event cancels the utterance and its pending continuation. The detector has no audio capture tap and produces no transcript. Dictation remains a separate explicit action.
+
 ## Offline visual lessons
 
 The authoring checker validates a declarative shot list against its schema and exact source chunks. The build-time renderer evaluates the Canvas timeline at 30 frames per second and encodes the frames with FFmpeg. The iPad bundle contains reviewed media or an original bundled example, static beat images, prompts and captions. The player runs without the authoring toolchain or a tutor service.
 
 StudyWorkspace keeps the Demos web view beside the existing PencilKit controller. A dedicated script-message handler checks the bundled page URL and accepts only progress reads and ordered phase updates. The page's study folder stores demo-progress.json, which the existing notebook export copies alongside the ink. These flags record the learner's progress through a demonstration and carry no mastery score.
+
+
+## From a notebook page to a review
+
+Opening a handout copies the source and builds a display PDF in the notebook folder. Home derives its resume card and due review from the local catalog, saved ink and session events. The last-selected notebook preference contains only an identifier. A new user can start with their own file and an empty graph.
+
+The tutor UI and service both use `App/StudyUI/tutor-policy.js`. The learner’s action selects the allowed response. The device freezes the selected evidence for a turn and can attach a short excerpt of selected reference text. Saved events carry the assistance level, skill version, source identifiers and ink revision. The return view can surface a due retry independently of the server. Graph export carries this provenance to the computer. A current notebook export is a transfer snapshot. This candidate has no live cross-device session.
+
+A PDF share renders just the writing page and editable strokes into one flattened document. Library backup serializes the recoverable notebook contents and combined graph. The public invite contains an installation URL. Private enrollment is handled separately in Keychain.

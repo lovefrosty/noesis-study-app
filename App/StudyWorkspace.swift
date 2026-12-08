@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import PDFKit
 import WebKit
 import Network
@@ -12,14 +13,30 @@ import UniformTypeIdentifiers
     private let localTutor:TutorConnection?
     private var localRequest:Task<[String:Any],Error>?
     private let packet:PagePacket, send:Transport?, saveReview:ReviewSave?, cancelTransport:()->Void
+    private let initialReviewProblemID:String?
     private let source:[String:Any]?, folder:URL
-    private let tabs=UISegmentedControl(items:["Reference","Learn","Demos"]), ask=UIButton(type:.system)
+    private let tabs=UISegmentedControl(items:["Reference","Learn"]), ask=UIButton(type:.system)
+    enum OptionalTool: String, CaseIterable {
+        case demos, voice, practice
+        var title: String {
+            switch self {
+            case .demos: return "Demos tab"
+            case .voice: return "Ask by voice button"
+            case .practice: return "Practice buttons"
+            }
+        }
+        var enabled: Bool { UserDefaults.standard.bool(forKey: "study.toolbar." + rawValue) }
+    }
+    private let toolsButton = UIButton(type: .system)
+    private var tutorTools: [String: Bool] {
+        ["voice": OptionalTool.voice.enabled, "practice": OptionalTool.practice.enabled]
+    }
     private var demoView: WKWebView!
     private var demoURL: URL?
     private let problemLabel=UILabel()
     private let header=UIStackView(), reference=PDFView(), learn=UITextView(), learnActions=UIButton(type:.system)
-    private let panel=UIView(), titleBar=UIView(), grip=UIView(), divider=UIView(), hint=UIButton(type:.system)
-    private let voice=StudyVoice(), network=NWPathMonitor()
+    private let heading=UILabel(), panel=UIView(), titleBar=UIView(), grip=UIView(), divider=UIView(), hint=UIButton(type:.system)
+    private let voice:StudyVoice, network=NWPathMonitor()
     private let nav:UINavigationController
     private var tutor:WKWebView!, online=false, open=false, loaded=false, observationInFlight=false
     private var summary:[[String:Any]]=[], selected=0, activeProblem="", activeSession="", selectedRegion:CGRect?
@@ -30,8 +47,13 @@ import UniformTypeIdentifiers
     private var initialPDFPosition=false, sessionOpen=true
     private let disk=DispatchQueue(label:"app.noesis.study-store",qos:.utility)
 
-    init(board:PencilBoardController,packet:PagePacket,studyDirectory:URL?=nil,localTutor:TutorConnection?=nil,send:Transport?=nil,saveReview:ReviewSave?=nil,cancel:@escaping()->Void={}) throws {
+    init(board:PencilBoardController,packet:PagePacket,studyDirectory:URL?=nil,voice:StudyVoice?=nil,localTutor:TutorConnection?=nil,send:Transport?=nil,saveReview:ReviewSave?=nil,cancel:@escaping()->Void={},initialReviewProblemID:String?=nil) throws {
+        self.initialReviewProblemID=initialReviewProblemID
+        self.voice=voice ?? StudyVoice()
         self.localTutor=localTutor;self.board=board;self.packet=packet;self.send=send;self.saveReview=saveReview;cancelTransport=cancel
+        if let localTutor, localTutor.supportsRemoteSpeech == true {
+            self.voice.fetchSpeech = { text, voice in try await localTutor.speech(text:text,voice:voice) }
+        }
         nav=UINavigationController(rootViewController:board)
         let parts=packet.key.components(separatedBy:"/")
         if localTutor != nil {
@@ -53,6 +75,9 @@ import UniformTypeIdentifiers
     }
     override func viewDidLoad(){
         super.viewDidLoad();view.backgroundColor = .systemBackground
+        voice.interrupted = { [weak self] id in self?.event("learnerSpeaking",id) }
+        voice.playbackError = { [weak self] id, message in self?.event("speechError",["id":id,"message":message]) }
+        voice.finished = { [weak self] id in self?.event("speechEnded",id) }
         tabs.selectedSegmentIndex=0;tabs.addTarget(self,action:#selector(changeTab),for:.valueChanged)
         ask.setTitle("Ask",for:.normal);ask.addAction(UIAction{[weak self] _ in self?.setOpen(!(self?.open ?? false))},for:.touchUpInside)
         hint.setTitle("Hint available",for:.normal);hint.isHidden=true
@@ -61,7 +86,11 @@ import UniformTypeIdentifiers
         problemLabel.font = .preferredFont(forTextStyle:.subheadline)
         problemLabel.textAlignment = .center;problemLabel.lineBreakMode = .byTruncatingTail
         problemLabel.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
-        [tabs,problemLabel,hint,ask].forEach{header.addArrangedSubview($0)};view.addSubview(header)
+        toolsButton.setTitle("Tools", for: .normal)
+        toolsButton.accessibilityLabel = "Customize study tools"
+        toolsButton.showsMenuAsPrimaryAction = true
+        refreshTools()
+        [tabs,problemLabel,hint,toolsButton,ask].forEach{header.addArrangedSubview($0)};view.addSubview(header)
         NotificationCenter.default.addObserver(self,selector:#selector(changeTab),name:.PDFViewSelectionChanged,object:reference)
         reference.autoScales=true;reference.displayMode = .singlePageContinuous;reference.displayDirection = .vertical
         view.addSubview(reference);view.addSubview(learn);learn.isEditable=false;learn.font = .preferredFont(forTextStyle:.body)
@@ -77,7 +106,7 @@ import UniformTypeIdentifiers
         tutor=WKWebView(frame:.zero,configuration:config);tutor.navigationDelegate=self;tutor.isOpaque=false
         tutor.accessibilityIdentifier = "study-tutor"
         panel.addSubview(tutor);panel.addSubview(titleBar);panel.addSubview(grip)
-        let heading=UILabel();heading.text="Tutor";heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
+        heading.text="Tutor";heading.adjustsFontForContentSizeCategory=true;heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
         let close=button("Close"){[weak self] in self?.setOpen(false)};close.sizeToFit();close.frame=CGRect(x:0,y:0,width:64,height:44);close.autoresizingMask=[.flexibleLeftMargin];titleBar.addSubview(close)
         titleBar.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(movePanel)))
         let size=UILabel();size.text="◢";size.textAlignment = .right;size.frame=CGRect(x:0,y:0,width:35,height:28);grip.addSubview(size)
@@ -118,7 +147,9 @@ import UniformTypeIdentifiers
             }
         }
         network.start(queue:DispatchQueue(label:"app.noesis.reachability"))
+        NotificationCenter.default.addObserver(self,selector:#selector(audioInterrupted(_:)),name:AVAudioSession.interruptionNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(inactive),name:UIApplication.willResignActiveNotification,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(background),name:UIApplication.didEnterBackgroundNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(activeAgain),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
     private static func examplePDF()->PDFDocument? {
@@ -133,6 +164,8 @@ import UniformTypeIdentifiers
     override func viewDidLayoutSubviews(){
         super.viewDidLayoutSubviews()
         let area=view.bounds.inset(by:view.safeAreaInsets), top=area.minY+48, height=max(1,area.maxY-top)
+        problemLabel.isHidden = area.width < 540
+        header.spacing = area.width < 540 ? 4 : 10
         header.frame=CGRect(x:area.minX+10,y:area.minY,width:max(1,area.width-20),height:48)
         let width=floor(area.width*split),left=CGRect(x:area.minX,y:top+44,width:width,height:max(1,height-44))
         // PDFKit's destination contains both a page and a point on it.
@@ -153,6 +186,7 @@ import UniformTypeIdentifiers
         frame.size.width=min(max(210,frame.width),max(1,usable.width*0.64));frame.size.height=min(max(180,frame.height),max(1,usable.height*0.84))
         frame.origin.x=max(usable.minX,min(frame.minX,usable.maxX-frame.width));frame.origin.y=max(usable.minY,min(frame.minY,usable.maxY-frame.height))
         panel.frame=frame;titleBar.frame=CGRect(x:0,y:0,width:frame.width,height:44)
+        heading.frame=CGRect(x:12,y:0,width:max(1,frame.width-84),height:44)
         titleBar.subviews.last?.frame=CGRect(x:frame.width-64,y:0,width:64,height:44)
         tutor.frame=CGRect(x:0,y:44,width:frame.width,height:max(1,frame.height-72))
         grip.frame=CGRect(x:frame.width-44,y:frame.height-28,width:44,height:28)
@@ -176,6 +210,25 @@ import UniformTypeIdentifiers
         UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0:0.16,delay:0,options:[.beginFromCurrentState,.allowUserInteraction],animations:{
             self.panel.alpha=value ? 1:0
         },completion:{_ in self.panel.isHidden = !self.open})
+    }
+    private func refreshTools() {
+        if OptionalTool.demos.enabled && tabs.numberOfSegments == 2 {
+            tabs.insertSegment(withTitle: "Demos", at: 2, animated: false)
+        } else if !OptionalTool.demos.enabled && tabs.numberOfSegments == 3 {
+            if tabs.selectedSegmentIndex == 2 { tabs.selectedSegmentIndex = 0 }
+            tabs.removeSegment(at: 2, animated: false)
+        }
+        toolsButton.menu = UIMenu(title: "Show in workspace", children: OptionalTool.allCases.map { tool in
+            UIAction(title: tool.title, state: tool.enabled ? .on : .off) { [weak self] _ in
+                self?.setTool(tool, enabled: !tool.enabled)
+            }
+        })
+    }
+    func setTool(_ tool: OptionalTool, enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: "study.toolbar." + tool.rawValue)
+        refreshTools()
+        changeTab()
+        event("tools", tutorTools)
     }
     @objc private func changeTab(){
         let showingDemos = tabs.selectedSegmentIndex == 2
@@ -257,20 +310,7 @@ import UniformTypeIdentifiers
         }catch{board.showError(error.localizedDescription)}
     }
     private func displayReference(_ url:URL)throws {
-        let doc:PDFDocument
-        if UTType(filenameExtension:url.pathExtension)?.conforms(to:.pdf)==true,let pdf=PDFDocument(url:url),pdf.pageCount>0,!pdf.isLocked {doc=pdf}
-        else if UTType(filenameExtension:url.pathExtension)?.conforms(to:.image)==true,let image=UIImage(contentsOfFile:url.path),let page=PDFPage(image:image) {
-            doc=PDFDocument();doc.insert(page,at:0)
-        }else if let text=try? String(contentsOf:url,encoding:.utf8),!text.isEmpty {
-            let formatter=UISimpleTextPrintFormatter(text:text)
-            formatter.font = .systemFont(ofSize:14)
-            let renderer=StudyTextRenderer();renderer.addPrintFormatter(formatter,startingAtPageAt:0)
-            let bytes=UIGraphicsPDFRenderer(bounds:renderer.paperRect).pdfData{context in
-                for page in 0..<renderer.numberOfPages {context.beginPage();renderer.drawPage(at:page,in:renderer.paperRect)}
-            }
-            guard let pdf=PDFDocument(data:bytes),pdf.pageCount>0 else{throw StudyError.message("This text could not be displayed.")}
-            doc=pdf
-        }else{throw StudyError.message("Choose an unlocked PDF, an image or a UTF-8 text file.")}
+        let doc=try LocalLibrary.referenceDocument(from:url)
         guard let data=doc.dataRepresentation() else{throw StudyError.message("Could not read reference.")}
         try data.write(to:folder.appendingPathComponent("reference.pdf"),options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
         reference.document=doc
@@ -284,14 +324,23 @@ import UniformTypeIdentifiers
     }
     private func restoreReference(){
         guard let data=try? Data(contentsOf:folder.appendingPathComponent("reference-position.json")),
-              let v=try? JSONDecoder().decode([String:Double].self,from:data),let index=v["page"],let page=reference.document?.page(at:Int(index)) else{return}
+              let v=try? JSONDecoder().decode([String:Double].self,from:data),let index=v["page"], let doc=reference.document, index >= 0, index < Double(doc.pageCount), index == index.rounded(.down), let page=doc.page(at:Int(index)) else{return}
         if let scale=v["scale"],scale>0 {reference.scaleFactor=scale}
         reference.go(to:PDFDestination(page:page,at:CGPoint(x:v["x"] ?? 0,y:v["y"] ?? 0)))
     }
     private func stopVoice(){voice.stop();event("voiceStopped",true)}
+    @objc private func audioInterrupted(_ note:Notification) {
+        if let value=note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+           value==AVAudioSession.InterruptionType.began.rawValue { stopVoice() }
+    }
     @objc private func inactive(){
         demoView?.pauseAllMediaPlayback()
-        stopVoice();invalidate();event("active",false);saveReference()}
+
+        if voice.requestingDictationPermission && sessionOpen {event("permissionSheet",true)}
+        else {stopVoice();event("active",false)}
+        invalidate();saveReference()
+    }
+    @objc private func background(){stopVoice();event("active",false)}
     @objc private func activeAgain(){event("active",true);changeTab()}
     private func invalidate(){validRequest=UUID();localRequest?.cancel();cancelTransport();observationInFlight=false}
     override func viewDidDisappear(_ animated:Bool){
@@ -316,7 +365,7 @@ import UniformTypeIdentifiers
             if !demoView.isHidden, let url = demoURL { demoView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
             return
         }
-        invalidate();if let url=studyURL {tutor.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())}}
+        stopVoice();invalidate();if let url=studyURL {tutor.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())}}
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
         if message.name == "demoProgress" {
             guard sessionOpen, message.webView === demoView, message.frameInfo.isMainFrame,
@@ -352,7 +401,7 @@ import UniformTypeIdentifiers
         case "load":
             let state:Any=FileManager.default.fileExists(atPath:stateFile.path) ? try JSONSerialization.jsonObject(with:Data(contentsOf:stateFile)):NSNull()
             let message=send != nil && source==nil ? "This library build has no confirmed tutor page number for this page. For the live tutor, open page 1 of a synced notebook." : "Open Tutor connection on the home screen to connect the live tutor."
-            loaded=true;return ["sourceMessage":message,"state":state,"key":packet.key,"sample":packet.key=="local-writing-pad","source":source as Any? ?? NSNull()]
+            loaded=true;return ["initialReviewProblemID":initialReviewProblemID as Any? ?? NSNull(),"tools":tutorTools,"speech":voice.settings,"sourceMessage":message,"state":state,"key":packet.key,"sample":packet.key=="local-writing-pad","source":source as Any? ?? NSNull()]
         case "save":
             guard let text=a["snapshot"] as? String else{throw NotebookError.invalidPage}
             try await withCheckedThrowingContinuation { (c:CheckedContinuation<Void,Error>) in disk.async{
@@ -373,10 +422,23 @@ import UniformTypeIdentifiers
             let entries=summary.indices.contains(selected) ? summary[selected]["events"] as? String ?? "":""
             let note=prompt+"\n\n"+entries
             if learn.text != note { learn.text=note };hint.isHidden=a["hint"] as? Bool != true
+            heading.text = a["pending"] as? Bool == true ? "Tutor · thinking…" : "Tutor"
             observingEnabled=a["observing"] as? Bool == true && a["paused"] as? Bool != true
             ask.setTitle(observingEnabled && online ? "Ask · observing":"Ask",for:.normal);changeTab();return true
-        case "circle","capture":
+        case "readReferenceSelection":
+            guard let selection=reference.currentSelection, let text=selection.string?.trimmingCharacters(in:.whitespacesAndNewlines),
+                  !text.isEmpty, let document=reference.document, let page=selection.pages.first else {return NSNull()}
+            return ["text":String(text.prefix(500)), "locator":"Reference page " + String(document.index(for:page)+1)]
+        case "openDemo":
+            guard a["id"] as? String == "closest-point.v1" else {return false}
+            setTool(.demos,enabled:true)
+            tabs.selectedSegmentIndex=2
+            changeTab()
+            setOpen(false)
+            return true
+        case "circle","capture","captureForTurn":
             let region=Self.rect(a["rect"])
+            if action=="captureForTurn" && (region==nil || region != selectedRegion || !sessionOpen || board.usingTool || board.hasConflict || presentedViewController != nil){return NSNull()}
             if action=="capture" && (region==nil || region != selectedRegion || !observingEnabled || !online || UIApplication.shared.applicationState != .active || board.usingTool){return NSNull()}
             let crop:StudyCrop?=try await withCheckedThrowingContinuation{c in
                 if action=="circle"{board.beginCircle{c.resume(with:$0)}}
@@ -405,9 +467,9 @@ import UniformTypeIdentifiers
             defer{if validRequest==id{observationInFlight=false}}
             let result:[String:Any]
             if let localTutor {
-                let task=Task {try await localTutor.stream(body){[weak self] text in
+                let task=Task {try await localTutor.stream(body){[weak self] text,confirmed,policy in
                     guard let self,self.validRequest==id,!observing else{return}
-                    self.event("partial",["problem":self.activeProblem,"text":text])
+                    self.event("partial",["problem":self.activeProblem,"text":text,"confirmed":confirmed,"policy":policy as Any? ?? NSNull(),"turn":a["turn"] as? String ?? ""])
                 }}
                 localRequest=task
                 result=try await task.value
@@ -415,7 +477,21 @@ import UniformTypeIdentifiers
             else{throw StudyError.message("Set up Tutor connection on the home screen.")}
 
             guard sessionOpen,id==validRequest,validObservation() else{throw CancellationError()};return result
-        case "listen":voice.listen(a["text"] as? String ?? "");return true
+        case "interruptible":
+            try await voice.setInterruptible(a["enabled"] as? Bool == true);return true
+        case "speechOptions":
+            guard let enabled=a["enabled"] as? Bool, let choice=a["choice"] as? String else {throw NotebookError.invalidPage}
+            voice.configure(enabled:enabled,choice:choice)
+            return true
+        case "finishDictation":voice.stop();return true
+        case "stopPlayback":voice.stopPlayback();return true
+        case "listen":
+            guard open, sessionOpen, view.window != nil, UIApplication.shared.applicationState == .active,
+                  presentedViewController==nil, let tag=a["tag"] as? [String:Any],
+                  tag["problem"] as? String==activeProblem, tag["session"] as? String==activeSession,
+                  tag["page"] as? String==packet.key, let id=a["id"] as? String, let text=a["text"] as? String,
+                  a["automatic"] as? Bool != true || voice.automatic else { return false }
+            return try voice.speak(text,id:id,after:a["after"] as? String)
         case "stopVoice":stopVoice();return true
         case "voice":
             let id=a["id"] as? String ?? ""
@@ -428,9 +504,4 @@ import UniformTypeIdentifiers
         guard let v=value as? [String:Double],let x=v["x"],let y=v["y"],let w=v["width"],let h=v["height"] else{return nil}
         return CGRect(x:x,y:y,width:w,height:h)
     }
-}
-
-private final class StudyTextRenderer:UIPrintPageRenderer {
-    override var paperRect:CGRect {CGRect(x:0,y:0,width:612,height:792)}
-    override var printableRect:CGRect {paperRect.insetBy(dx:36,dy:36)}
 }

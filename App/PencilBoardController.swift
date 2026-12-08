@@ -1,5 +1,6 @@
 import UIKit
 import PencilKit
+import PDFKit
 
 @MainActor final class PencilBoardController: UIViewController, PKCanvasViewDelegate {
     var flushStudyBeforeClose:(() async throws -> Void)?
@@ -16,6 +17,9 @@ import PencilKit
     var inkRevision: Int { revision }
     var strokeCount: Int { canvas.drawing.strokes.count }
     private var recoveryIssue:String?
+    #if NOESIS_UI_QA
+    var testGeometry: BoardGeometry { geometry }
+    #endif
     var hasConflict: Bool { recoveryIssue != nil || (recovered?.pending == true && recovered?.fingerprint != packet.fingerprint) }
     private var didOpen=false
     private var circleOverlay: CircleOverlay?
@@ -28,10 +32,11 @@ import PencilKit
     required init?(coder: NSCoder) {fatalError("Use init(packet:commit:close:)")}
     override func viewDidLoad() {
         super.viewDidLoad();title=localPaper ? packet.title:"Page \(packet.page)";view.backgroundColor=UIColor(hex:"#fffefb")
-        navigationItem.leftBarButtonItem=UIBarButtonItem(title:"Tools",style:.plain,target:self,action:#selector(toggleTools))
+        navigationItem.leftBarButtonItem=UIBarButtonItem(title:"Pen tools",style:.plain,target:self,action:#selector(toggleTools))
         doneButton.title = localPaper ? "Close" : "Save & close"
         doneButton.target=self;doneButton.action=#selector(done)
         let more=UIBarButtonItem(image:UIImage(systemName:"ellipsis.circle"), menu: UIMenu(children:[
+            UIAction(title:"Share this page", image:UIImage(systemName:"square.and.arrow.up")){[weak self] _ in self?.previewPage()},
             UIAction(title:"Ink check counts"){[weak self] _ in self?.showCounts()},
             UIAction(title:"Fit page"){[weak self] _ in self?.fitPage()},
             UIAction(title:"Undo stroke"){[weak self] _ in self?.undoStroke()},
@@ -231,6 +236,31 @@ import PencilKit
         }
     }
     @objc private func done() {finishing=true;doneButton.isEnabled=false;scheduled?.cancel();Task{await save()}}
+    func pagePDF() -> Data {
+        let paper = CGRect(x: geometry.originX, y: geometry.originY, width: packet.source.width, height: packet.source.height)
+        let drawing = canvas.drawing
+        let area = drawing.strokes.isEmpty ? paper : paper.union(drawing.bounds).integral
+        let scale = min(1, 1200 / max(area.width, area.height))
+        let page = CGRect(origin: .zero, size: CGSize(width: area.width * scale, height: area.height * scale))
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { renderer in
+            renderer.beginPage()
+            UIColor.white.setFill()
+            UIRectFill(page)
+            let context = renderer.cgContext
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: -area.minX, y: -area.minY)
+            pageImage.image?.draw(in: paper)
+            if !drawing.strokes.isEmpty {
+                UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                    drawing.image(from: area, scale: 2 * scale).draw(in: area)
+                }
+            }
+        }
+    }
+    private func previewPage() {
+        let preview = PageSharePreview(data: pagePDF())
+        present(UINavigationController(rootViewController: preview), animated: true)
+    }
     @objc private func exportDraft() {
         do {let file=try store.save(draft(pending:revision != savedRevision));share(file)}catch{showError(error.localizedDescription)}
     }
@@ -248,6 +278,46 @@ import PencilKit
     deinit {NotificationCenter.default.removeObserver(self)}
 }
 
+
+@MainActor private final class PageSharePreview: UIViewController {
+    private let data: Data
+    init(data: Data) {
+        self.data = data
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func loadView() {
+        let pdf = PDFView()
+        pdf.document = PDFDocument(data: data)
+        pdf.autoScales = true
+        view = pdf
+        title = "Page preview"
+        navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+            self?.dismiss(animated: true)
+        })
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Share PDF", primaryAction: UIAction { [weak self] _ in
+            self?.sharePDF()
+        })
+    }
+    private func sharePDF() {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("Noesis page.pdf")
+            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? manager.removeItem(at: folder) }
+            present(sheet, animated: true)
+        } catch {
+            try? manager.removeItem(at: folder)
+            let alert = UIAlertController(title: "Couldn’t share this page", message: error.localizedDescription, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+        }
+    }
+}
 
 private final class TraceCanvas: PKCanvasView {
     private(set) var received=0

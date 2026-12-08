@@ -1,11 +1,11 @@
 {
   "name": "noesis-study-app",
-  "version": "0.3.2",
+  "version": "0.5.0",
   "private": true,
   "engines": { "node": ">=22" },
   "scripts": {
     "tutor": "node service/tutor.mjs",
-    "test": "node --test Tests/study-session.test.cjs Tests/tutor-service.test.mjs",
+    "test": "node --test Tests/*.test.cjs Tests/*.test.mjs",
     "test:demos": "node Tests/demo-player.cjs",
     "test:browser": "node Tests/study-browser.cjs"
   },
