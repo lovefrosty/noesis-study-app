@@ -56,7 +56,7 @@ Optional hands-free interruption uses the muted input of an Apple voice-processi
 
 The authoring checker validates a declarative shot list against its schema and exact source chunks. The build-time renderer evaluates the Canvas timeline at 30 frames per second and encodes the frames with FFmpeg. The iPad bundle contains reviewed media or an original bundled example, static beat images, prompts and captions. The player runs without the authoring toolchain or a tutor service.
 
-StudyWorkspace keeps the Demos web view beside the existing PencilKit controller. A dedicated script-message handler checks the bundled page URL and accepts only progress reads and ordered phase updates. The page's study folder stores demo-progress.json, which the existing notebook export copies alongside the ink. These flags record the learner's progress through a demonstration and carry no mastery score.
+StudyWorkspace hosts a single lesson web view in the tutor panel alongside the conversation. Expanding that panel keeps the reference, PencilKit canvas, composer and video mounted. On short windows the player temporarily uses the conversation area. Hiding the player pauses media. A dedicated script-message handler checks the bundled page URL and accepts only progress reads and ordered phase updates. The page's study folder stores demo-progress.json, which the existing notebook export copies alongside the ink. These flags record the learner's progress through a demonstration and carry no mastery score.
 
 
 ## From a notebook page to a review

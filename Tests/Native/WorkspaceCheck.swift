@@ -188,9 +188,12 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         host.setTool(.demos, enabled: false)
         try require(tabs.numberOfSegments == 2, "Disabled Demos occupies a tab")
         host.setTool(.demos, enabled: true)
-        try require(tabs.numberOfSegments == 3, "Enabled Demos tab missing")
-        tabs.selectedSegmentIndex=2;tabs.sendActions(for:.valueChanged)
-        let demo=views.compactMap{$0 as? WKWebView}.first{$0 !== web}!
+        try require(tabs.numberOfSegments == 2 && !pdf.isHidden, "Animation shortcut displaced the reference")
+        try await until("!document.getElementById('demo').hidden")
+        _=try await js("document.getElementById('demo').click()")
+        let demo=views.compactMap{$0 as? WKWebView}.first{$0.accessibilityIdentifier=="study-demos"}!
+        let resize=views.compactMap{$0 as? UIButton}.first{$0.accessibilityIdentifier=="animation-size"}!
+        let dismiss=views.compactMap{$0 as? UIButton}.first{$0.accessibilityLabel=="Hide animation"}!
         func demoJS(_ code:String) async throws -> Any? {
             try await demo.callAsyncJavaScript(code,arguments:[:],in:nil,contentWorld:.page)
         }
@@ -205,8 +208,32 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
             try await Task.sleep(nanoseconds:50_000_000)
         }
         try require(try await demoJS("return film.videoWidth === 1920 && Math.abs(film.duration - 23) < .1") as? Bool == true,"Bundled H.264 could not be decoded")
+        _=try await demoJS("frames=false; display(); window.qaFilm=film; film.pause(); film.currentTime=4; window.scrollTo(0,0)")
+        try await Task.sleep(nanoseconds:250_000_000)
+        func capturePlayer(_ name:String) async throws {
+            guard let captures else {return}
+            try capture(name,host.view)
+            guard let box=try await demoJS("const b=film.getBoundingClientRect(); return [b.x,b.y,b.width,b.height]") as? [Double], box.count==4 else {throw StudyError.message("Missing film bounds")}
+            let filmRect=demo.convert(CGRect(x:box[0],y:box[1],width:box[2],height:box[3]),to:host.view)
+            func rect(_ r:CGRect)->[CGFloat] {[r.minX,r.minY,r.width,r.height]}
+            let bounds=["film":rect(filmRect),"stage":rect(host.view.bounds),"expand":rect(resize.convert(resize.bounds,to:host.view))]
+            try JSONEncoder().encode(bounds).write(to:captures.appendingPathComponent(name+".json"))
+        }
+        let dockFrame=panel.frame
+        try require(!demo.isHidden && demo.superview === panel && !paperFrame.intersects(dockFrame),"Animation should open inside the dock")
+        try await until("document.getElementById('demo').hidden")
+        try await capturePlayer("06-agent-animation")
+        resize.sendActions(for:.touchUpInside)
+        try require(panel.frame.contains(dockFrame) && web.isHidden && panel.accessibilityViewIsModal,"Expand did not focus the animation")
+        try await Task.sleep(nanoseconds:250_000_000)
+        try await capturePlayer("07-expanded-animation")
+        resize.sendActions(for:.touchUpInside)
+        try require(panel.frame == dockFrame && !panel.accessibilityViewIsModal && !pdf.isHidden,"Collapse displaced the workspace")
+        try require(try await demoJS("return film === window.qaFilm && Math.abs(film.currentTime-4)<0.3") as? Bool == true,"Resizing reset playback")
+        try require(pdf.visiblePages.contains(readingPage) && abs(pdf.convert(readingPoint,from:readingPage).y-readingAnchor.y)<2,"Resizing moved the reading position")
         _=try await demoJS("await advance(2); await advance(3)")
         try require(try await demoJS("return !byId('answer').hidden") as? Bool == true,"Follow-up answer stayed hidden")
+        dismiss.sendActions(for:.touchUpInside)
         host.setTool(.demos, enabled: false)
         try require(tabs.selectedSegmentIndex == 0 && !pdf.isHidden && demo.isHidden, "Hiding Demos must return to the reference")
         try require(try await js("return document.getElementById('draft').value") as? String == "Next unfinished question","Toggling Demos lost the tutor draft")

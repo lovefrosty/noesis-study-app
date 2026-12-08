@@ -6,6 +6,7 @@ let syncing=false,nextSync=0;
 let sourceMessage='Open a synced page through the private library for a live tutor reply.';
 let state, source, request=null, selecting=false, hintText='', metrics={}, active=true, dictation=null, lastSave=Promise.resolve();
 let toolbar = {voice:false, practice:false};
+let visualOpen = false;
 let speechEpoch=0, playing=null, spokenTurn=null;
 const speakable=e=>['reply','hint','solution','judgment'].includes(e.kind);
 function speechControls(){
@@ -46,7 +47,10 @@ const displayKinds={visualHelp:'Visual help viewed',question:'You asked',reply:'
 let lastSentSelection=null;
 function composerLabels(problem){
   $('ask').textContent=problem.attachment && !problem.draft.trim()?'Ask about this step':'Ask';
-  $('demo').hidden=!/\b(?:closest point|orthogonal projection|perpendicular distance|nearest point)\b/i.test(problem.prompt+' '+(problem.topic||'')+' '+problem.draft);
+  const latestQuestion = problem.events.findLast(event => event.kind === 'question');
+  const latestReply = problem.events.findLast(event => event.kind === 'reply');
+  const context = [problem.prompt, problem.topic, problem.draft, latestQuestion?.text, latestReply?.text].join(' ');
+  $('demo').hidden = visualOpen || (!toolbar.demos && !/\b(?:closest[- ]point|orthogonal projection|perpendicular distance|nearest[- ]point)\b/i.test(context));
 }
 function render(){
   const problem=p();$('problem').textContent=problem.prompt;
@@ -303,6 +307,7 @@ window.studyEvent=async function(kind,v){
     if(added){render();await save();}
     return;
   }
+  if(kind==='visualPresentation'){visualOpen=!!v;if(state)composerLabels(p());return;}
   if(kind==='tools'){toolbar=v;if(state)render();return;}
   if(!state)return;
   if(kind==='flush'){await save();return true;}

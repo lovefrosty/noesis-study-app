@@ -20,7 +20,7 @@ import UniformTypeIdentifiers
         case demos, voice, practice
         var title: String {
             switch self {
-            case .demos: return "Demos tab"
+            case .demos: return "Animation shortcut"
             case .voice: return "Ask by voice button"
             case .practice: return "Practice buttons"
             }
@@ -29,10 +29,14 @@ import UniformTypeIdentifiers
     }
     private let toolsButton = UIButton(type: .system)
     private var tutorTools: [String: Bool] {
-        ["voice": OptionalTool.voice.enabled, "practice": OptionalTool.practice.enabled]
+        ["demos": OptionalTool.demos.enabled, "voice": OptionalTool.voice.enabled, "practice": OptionalTool.practice.enabled]
     }
     private var demoView: WKWebView!
     private var demoURL: URL?
+    private enum VisualPresentation { case hidden, inline, expanded }
+    private var visual: VisualPresentation = .hidden
+    private let visualBar=UIStackView(), expandVisual=UIButton(type:.system)
+
     private let problemLabel=UILabel()
     private let header=UIStackView(), reference=PDFView(), learn=UITextView(), learnActions=UIButton(type:.system)
     private let heading=UILabel(), panel=UIView(), titleBar=UIView(), grip=UIView(), divider=UIView(), hint=UIButton(type:.system)
@@ -134,7 +138,23 @@ import UniformTypeIdentifiers
         demoView.navigationDelegate = self
         demoView.accessibilityIdentifier = "study-demos"
         demoURL = studyURL?.deletingLastPathComponent().appendingPathComponent("Demos/index.html")
-        view.insertSubview(demoView, belowSubview: divider)
+        panel.addSubview(demoView)
+        panel.addSubview(visualBar)
+        let returnToChat=button("Hide"){[weak self] in self?.showVisual(.hidden)}
+        returnToChat.accessibilityLabel="Hide animation"
+        expandVisual.accessibilityIdentifier="animation-size"
+        expandVisual.addAction(UIAction{[weak self] _ in
+            guard let self else {return}
+            self.showVisual(self.visual == .expanded ? .inline : .expanded)
+        },for:.touchUpInside)
+        let visualTitle=UILabel()
+        visualTitle.text="Animation"
+        visualTitle.font = .preferredFont(forTextStyle:.subheadline)
+        visualTitle.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+        visualBar.spacing=10
+        for item in [visualTitle,expandVisual,returnToChat] as [UIView] {visualBar.addArrangedSubview(item)}
+        demoView.isHidden=true
+        visualBar.isHidden=true
         board.flushStudyBeforeClose = {[weak self] in
             guard let self else{return}
             if self.loaded {
@@ -190,7 +210,6 @@ import UniformTypeIdentifiers
         let width=floor(writing.width*split),left=CGRect(x:writing.minX,y:top+44,width:width,height:max(1,writing.height-44))
         resizeReference(to:left)
         if !initialPDFPosition && left.width>0 {initialPDFPosition=true;restoreReference()}
-        demoView.frame = CGRect(x: left.minX, y: top, width: left.width, height: max(1, writing.height))
         learn.frame=left;learnActions.frame=CGRect(x:area.minX,y:top,width:width,height:44)
         divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:writing.height)
         nav.view.frame=CGRect(x:divider.frame.maxX,y:top,width:max(1,writing.maxX-divider.frame.maxX),height:writing.height)
@@ -233,15 +252,28 @@ import UniformTypeIdentifiers
         frame.size.width=min(max(210,frame.width),max(1,usable.width*0.64));frame.size.height=min(max(180,frame.height),max(1,usable.height*0.84))
         frame.origin.x=max(usable.minX,min(frame.minX,usable.maxX-frame.width));frame.origin.y=max(usable.minY,min(frame.minY,usable.maxY-frame.height))
         if let dock {frame=dock}
+        if visual == .expanded {frame=view.bounds.inset(by:view.safeAreaInsets)}
+        panel.accessibilityViewIsModal = visual == .expanded
+        placementButton.isHidden = visual == .expanded
         panel.layer.cornerRadius = floating ? 14 : 0
-        grip.isHidden = !floating
+        grip.isHidden = !floating || visual == .expanded
         placementButton.setTitle(floating ? "Dock" : "Float",for:.normal)
         placementButton.accessibilityLabel=floating ? "Dock tutor panel" : "Float tutor panel"
         panel.frame=frame;titleBar.frame=CGRect(x:0,y:0,width:frame.width,height:44)
         heading.frame=CGRect(x:12,y:0,width:max(1,frame.width-132),height:44)
         placementButton.frame=CGRect(x:frame.width-120,y:0,width:56,height:44)
         titleBar.subviews.last?.frame=CGRect(x:frame.width-64,y:0,width:64,height:44)
-        tutor.frame=CGRect(x:0,y:44,width:frame.width,height:max(1,frame.height-(floating ? 72 : 44)))
+        let bottom=frame.height-(grip.isHidden ? 0 : 28)
+        let showConversation = visual == .hidden || (visual == .inline && bottom >= 440)
+        var chatTop: CGFloat=44
+        if visual != .hidden {
+            visualBar.frame=CGRect(x:12,y:44,width:max(1,frame.width-24),height:44)
+            let playerBottom=showConversation ? floor(bottom*0.57) : bottom
+            demoView.frame=CGRect(x:0,y:88,width:frame.width,height:max(1,playerBottom-88))
+            chatTop=playerBottom
+        }
+        tutor.isHidden = !showConversation
+        tutor.frame=CGRect(x:0,y:chatTop,width:frame.width,height:max(1,bottom-chatTop))
         grip.frame=CGRect(x:frame.width-44,y:frame.height-28,width:44,height:28)
     }
     @objc private func adjustSplit(_ g:UIPanGestureRecognizer){
@@ -252,14 +284,16 @@ import UniformTypeIdentifiers
     @objc private func movePanel(_ g:UIPanGestureRecognizer){drag(g,resize:false)}
     @objc private func resizePanel(_ g:UIPanGestureRecognizer){drag(g,resize:true)}
     private func drag(_ g:UIPanGestureRecognizer,resize:Bool){
-        guard floating else {return}
+        guard floating && visual != .expanded else {return}
         if g.state == .began {gestureStart=panel.frame}
         let d=g.translation(in:view);var f=gestureStart
         if resize {f.size.width+=d.x;f.size.height+=d.y}else{f.origin.x+=d.x;f.origin.y+=d.y}
         tutorFrame=f;layoutPanel()
     }
     private func setOpen(_ value:Bool){
-        guard open != value else{return};open=value;panel.isHidden=false
+        guard open != value else{return}
+        if !value {showVisual(.hidden)}
+        open=value;panel.isHidden=false
         view.setNeedsLayout();view.layoutIfNeeded()
         if value {panel.alpha=0}
         if !value {tutor.endEditing(true);stopVoice()}
@@ -267,13 +301,31 @@ import UniformTypeIdentifiers
             self.panel.alpha=value ? 1:0
         },completion:{_ in self.panel.isHidden = !self.open})
     }
-    private func refreshTools() {
-        if OptionalTool.demos.enabled && tabs.numberOfSegments == 2 {
-            tabs.insertSegment(withTitle: "Demos", at: 2, animated: false)
-        } else if !OptionalTool.demos.enabled && tabs.numberOfSegments == 3 {
-            if tabs.selectedSegmentIndex == 2 { tabs.selectedSegmentIndex = 0 }
-            tabs.removeSegment(at: 2, animated: false)
+    private func showVisual(_ next:VisualPresentation) {
+        guard next != visual else {return}
+        let previous=visual
+        visual=next
+        let hidden=next == .hidden
+        if next == .expanded {tutor.endEditing(true)}
+        if hidden != (previous == .hidden) {event("visualPresentation",!hidden)}
+        visualBar.isHidden=hidden
+        demoView.isHidden=hidden
+        expandVisual.setTitle(next == .expanded ? "Collapse" : "Expand",for:.normal)
+        expandVisual.accessibilityLabel=next == .expanded ? "Collapse animation" : "Expand animation"
+        if hidden {demoView.pauseAllMediaPlayback()}
+        else {
+            setOpen(true)
+            if demoView.url == nil, let url=demoURL {
+                demoView.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
+            } else if previous == .hidden {
+                demoView.evaluateJavaScript("if(typeof reportVisualHelp==='function')reportVisualHelp('animation')")
+            }
         }
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        UIAccessibility.post(notification:.layoutChanged,argument:hidden ? tutor : expandVisual)
+    }
+    private func refreshTools() {
         toolsButton.menu = UIMenu(title: "Show in workspace", children: OptionalTool.allCases.map { tool in
             UIAction(title: tool.title, state: tool.enabled ? .on : .off) { [weak self] _ in
                 self?.setTool(tool, enabled: !tool.enabled)
@@ -287,22 +339,9 @@ import UniformTypeIdentifiers
         event("tools", tutorTools)
     }
     @objc private func changeTab(){
-        let showingDemos = tabs.selectedSegmentIndex == 2
         let reading = tabs.selectedSegmentIndex == 0
         reference.isHidden = !reading
-        learn.isHidden = tabs.selectedSegmentIndex != 1
-        learnActions.isHidden = showingDemos
-        let openingDemo=showingDemos && demoView.isHidden
-        if !showingDemos && !demoView.isHidden { demoView.pauseAllMediaPlayback() }
-        demoView.isHidden = !showingDemos
-        if showingDemos {
-            if demoView.url == nil, let url = demoURL {
-                demoView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-            } else if openingDemo {
-                demoView.evaluateJavaScript("if(typeof reportVisualHelp==='function')reportVisualHelp('animation')")
-            }
-            return
-        }
+        learn.isHidden = reading
         learnActions.setTitle(reading ? "Reference PDF ▾":"Current problem ▾",for:.normal)
         if reading{
             learnActions.menu=UIMenu(children:[
@@ -480,7 +519,7 @@ import UniformTypeIdentifiers
         case "summary":
             summary=a["entries"] as? [[String:Any]] ?? [];selected=a["index"] as? Int ?? 0
             let next=a["problemID"] as? String ?? ""
-            if next != activeProblem {invalidate();selectedRegion=nil;activeProblem=next}
+            if next != activeProblem {showVisual(.hidden);invalidate();selectedRegion=nil;activeProblem=next}
             activeSession=a["session"] as? String ?? ""
             selectedRegion=Self.rect(a["region"])
             let prompt=a["problem"] as? String ?? ""
@@ -497,10 +536,7 @@ import UniformTypeIdentifiers
             return ["text":String(text.prefix(500)), "locator":"Reference page " + String(document.index(for:page)+1)]
         case "openDemo":
             guard a["id"] as? String == "closest-point.v1" else {return false}
-            setTool(.demos,enabled:true)
-            tabs.selectedSegmentIndex=2
-            changeTab()
-            if floating {setOpen(false)}
+            showVisual(.inline)
             return true
         case "circle","capture","captureForTurn":
             let region=Self.rect(a["rect"])

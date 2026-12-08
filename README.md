@@ -6,7 +6,7 @@ Noesis is a local-first iPad study workspace. Read a reference beside a PencilKi
 
 You need iPadOS 18 or later. For a Home Screen installation, open `Noesis.xcodeproj` in Xcode on a Mac, select your signing team under **Signing & Capabilities**, choose the paired iPad, and run the **Noesis** scheme. Use a bundle identifier available to your team if Xcode prompts you. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.5.1.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
+To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.5.2.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
 
 ## A first study session
 
@@ -44,7 +44,7 @@ npm run test:browser
 
 Run `bash scripts/verify.sh` with full Xcode selected for Swift core tests and a simulator build. On an Apple silicon Mac, `bash scripts/verify-catalyst.sh` exercises native ink recovery, PDF and tutor continuity, and export with synthetic data.
 
-This branch contains the 0.5.1 candidate, build 7. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
+This branch contains the 0.5.2 candidate, build 8. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
 
 ### Spoken replies on iPad
 
@@ -54,6 +54,6 @@ With a problem region circled, observation can prepare a hint and a possible que
 
 ## Visual lessons on iPad
 
-Enable **Tools → Demos tab**, then tap **Demos** beside **Learn**. The included **Find the closest point** lesson runs offline. Draw your prediction on the page, tap **I've drawn my prediction**, then use the video controls or step through the five still frames. Reduce Motion selects still frames by default. Try the follow-up on the same page before comparing your answer. Choose **Simulate the distance** after predicting to move Q and inspect the diagram and distance formula together. Visual help is recorded on the current problem and later independent reviews stay distinct. Demo progress travels with the page in a notebook export.
+Open **Ask**. When the current problem or conversation concerns closest points or orthogonal projection, tap **View closest-point animation** in the tutor panel. To show the shortcut on any problem, enable **Tools → Animation shortcut**. Tap **Expand** for the full workspace, **Collapse** to return to the panel, or **Hide** to return to the conversation. The included **Find the closest point** lesson runs offline. Draw your prediction on the page, tap **I've drawn my prediction**, then use the video controls or step through the five still frames. Reduce Motion selects still frames by default. Try the follow-up on the same page before comparing your answer. Choose **Simulate the distance** after predicting to move Q and inspect the diagram and distance formula together. Visual help is recorded on the current problem and later independent reviews stay distinct. Demo progress travels with the page in a notebook export.
 
 To create another lesson, start with the [authoring skill](.agents/skills/author-demo-video/SKILL.md) and the [rendering skill](skills/demo_video/SKILL.md).

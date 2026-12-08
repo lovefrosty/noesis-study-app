@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project_dir=$(cd "$(dirname "$0")/.." && pwd)
-output=${1:-$project_dir/dist/Noesis-iPad-0.5.1.zip}
+output=${1:-$project_dir/dist/Noesis-iPad-0.5.2.zip}
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
