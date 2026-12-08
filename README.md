@@ -6,13 +6,13 @@ Noesis is a local-first iPad study workspace. Read a reference beside a PencilKi
 
 You need iPadOS 18 or later. For a Home Screen installation, open `Noesis.xcodeproj` in Xcode on a Mac, select your signing team under **Signing & Capabilities**, choose the paired iPad, and run the **Noesis** scheme. Use a bundle identifier available to your team if Xcode prompts you. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.5.0.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
+To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.5.1.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
 
 ## A first study session
 
 1. Choose **Open a handout** and pick a PDF, image or UTF-8 text file, or tap **Try a sample**. You can start with Apple Pencil offline.
 2. Read the reference on the left and write on the right. To name the problem, use **Learn → Current problem**. **Ask → Circle work** shows the region the tutor can see. Keep writing while the answer arrives.
-3. Inside **Ask**, choose a hint, a check, an explanation, or the full solution under **Study actions**. Expand **About this reply** to inspect its source and help level. The **Tools** menu enables the voice, practice and demo shortcuts.
+3. Inside **Ask**, choose a hint, a check, an explanation, or the full solution under **Study actions**. Expand **About this reply** to inspect its source and help level. Choose **Explain the formula** to see the relationship, its symbols and why it applies. The **Tools** menu enables the voice, practice and demo shortcuts.
 4. Close the notebook. **Continue studying** reopens the problem. When a review is due, **Retry a problem** opens a new attempt tied to the original. The learning graph is under **Library actions**.
 
 ## The live tutor
@@ -20,6 +20,10 @@ To try this candidate in Swift Playground, run `bash scripts/package-playground.
 The beta operator supplies a private invitation for the funded HTTPS tutor. Open **Library actions → Tutor connection → Open private invite…**, check the address and tap **Connect tutor**. Reopen your notebook and ask a question. Provider credentials stay on the service. Each student has a separate allowance. [Relay setup](service/README.md)
 
 A turn sends your question, limited context for the active problem and the selected handwriting when attached. With observation enabled, changed ink in the circled region can prepare a silent hint. A hosted voice sends the requested reply text to the speech service. Device voices play locally. The tutor and hosted voice need internet access.
+
+**Ask** opens a docked tutor beside your notebook, or below it in narrow Split View. Use **Float** for a movable, resizable window and **Dock** to put it back. Your question, crop and reply stay in the same conversation.
+
+For an existing Noesis Mac relay, import its private pairing JSON through **Tutor connection** and allow local network access. Keep the Mac and iPad on the same private Wi-Fi. The iPad validates the Mac certificate against the fingerprint from the invitation. Hosted testers use the HTTPS invitation from their operator.
 
 ## Sharing and backup
 
@@ -40,7 +44,7 @@ npm run test:browser
 
 Run `bash scripts/verify.sh` with full Xcode selected for Swift core tests and a simulator build. On an Apple silicon Mac, `bash scripts/verify-catalyst.sh` exercises native ink recovery, PDF and tutor continuity, and export with synthetic data.
 
-This branch contains the 0.5.0 candidate, build 6. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
+This branch contains the 0.5.1 candidate, build 7. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
 
 ### Spoken replies on iPad
 
@@ -50,6 +54,6 @@ With a problem region circled, observation can prepare a hint and a possible que
 
 ## Visual lessons on iPad
 
-Enable **Tools → Demos tab**, then tap **Demos** beside **Learn**. The included **Find the closest point** lesson runs offline. Draw your prediction on the page, tap **I've drawn my prediction**, then use the video controls or step through the five still frames. Reduce Motion selects still frames by default. Try the follow-up on the same page before comparing your answer. Demo progress travels with the page in a notebook export.
+Enable **Tools → Demos tab**, then tap **Demos** beside **Learn**. The included **Find the closest point** lesson runs offline. Draw your prediction on the page, tap **I've drawn my prediction**, then use the video controls or step through the five still frames. Reduce Motion selects still frames by default. Try the follow-up on the same page before comparing your answer. Choose **Simulate the distance** after predicting to move Q and inspect the diagram and distance formula together. Visual help is recorded on the current problem and later independent reviews stay distinct. Demo progress travels with the page in a notebook export.
 
 To create another lesson, start with the [authoring skill](.agents/skills/author-demo-video/SKILL.md) and the [rendering skill](skills/demo_video/SKILL.md).

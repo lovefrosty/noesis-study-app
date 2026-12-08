@@ -97,8 +97,15 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try await until("document.getElementById('problem')?.textContent")
         _=try await js("await window.studyEvent('problem', 'Solve 2x + 3 = 11.');")
         try await until("document.getElementById('problem').textContent.includes('2x')")
-        pdf.go(to:pdf.document!.page(at:1)!)
-        let destination=pdf.currentDestination!,zoom=canvas.zoomScale,offset=canvas.contentOffset
+        let readingPage=pdf.document!.page(at:1)!
+        // Anchor inside the actual page rather than the empty margin around a fit-to-window spread.
+        pdf.autoScales=false
+        pdf.scaleFactor=1.6
+        pdf.go(to:PDFDestination(page:readingPage,at:CGPoint(x:20,y:535)))
+        try require(pdf.visiblePages.contains(readingPage),"Selected reading page is not visible")
+        let readingAnchor=CGPoint(x:12,y:12)
+        let readingPoint=pdf.convert(readingAnchor,to:readingPage)
+        let zoom=canvas.zoomScale,offset=canvas.contentOffset
         func ink(_ x:Double)->PortableStroke{
             let points: [[Double]]
             switch x {
@@ -153,17 +160,29 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try await until("typeof window.finishedSpeech==='string'")
         try await until("document.getElementById('listen').textContent==='Listen'")
         tabs.selectedSegmentIndex=0;tabs.sendActions(for:.valueChanged)
-        let panel=web.superview!,before=panel.frame
+        let panel=web.superview!
+        let placement=all(panel).compactMap{$0 as? UIButton}.first{$0.accessibilityIdentifier == "tutor-placement"}!
+        try require(placement.currentTitle == "Float","Tutor should open docked by default")
+        let paperFrame=board.view.convert(board.view.bounds,to:host.view)
+        try require(!paperFrame.intersects(panel.frame),"Dock covers writable paper")
+        placement.sendActions(for:.touchUpInside)
+        try require(placement.currentTitle == "Dock","Floating tutor unavailable")
+        let before=panel.frame
         for (selector,delta) in [("movePanel:",CGPoint(x:-45,y:-32)),("resizePanel:",CGPoint(x:-24,y:-18))]{
             let pan=TestPan();_ = host.perform(NSSelectorFromString(selector),with:pan)
             pan.phase = .changed;pan.delta=delta;_ = host.perform(NSSelectorFromString(selector),with:pan)
         }
         try require(before.origin != panel.frame.origin && before.size != panel.frame.size,"Tutor gesture handlers did not move and resize the panel")
+        placement.sendActions(for:.touchUpInside)
+        try require(placement.currentTitle == "Float" && web.superview === panel,"Dock switch recreated tutor")
         try require(canvas.zoomScale==zoom && canvas.contentOffset==offset,"Writing coordinates changed")
         try require(canvas.drawing.strokes.count==3,"A queued reply replaced ink")
         try require(try await js("return document.getElementById('crop').src") as? String==frozen,"Attachment mutated")
         try require(try await js("return document.getElementById('draft').value") as? String=="Next unfinished question","Unfinished input lost")
-        try require(pdf.currentDestination?.page===destination.page && abs((pdf.currentDestination?.point.y ?? 0)-destination.point.y)<1,"Reference position changed")
+        let preserved=pdf.convert(readingPoint,from:readingPage)
+        try require(pdf.visiblePages.contains(readingPage) && abs(preserved.y-readingAnchor.y)<2,
+                    "Reference position changed: expected \(readingAnchor), got \(preserved)")
+
         let originalDemoPreference = StudyWorkspace.OptionalTool.demos.enabled
         defer { host.setTool(.demos, enabled: originalDemoPreference) }
         host.setTool(.demos, enabled: false)
@@ -192,6 +211,7 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(tabs.selectedSegmentIndex == 0 && !pdf.isHidden && demo.isHidden, "Hiding Demos must return to the reference")
         try require(try await js("return document.getElementById('draft').value") as? String == "Next unfinished question","Toggling Demos lost the tutor draft")
         try require(canvas.drawing.strokes.count == 3 && canvas.zoomScale == zoom,"Switching out of Demos changed Pencil ink")
+        try await until("p().events.some(e=>e.kind==='visualHelp' && e.assistance==='assisted')")
         let file=directory.appendingPathComponent("source.txt")
         try Data("Synthetic reference for export.".utf8).write(to:file)
         host.documentPicker(UIDocumentPickerViewController(forOpeningContentTypes:[.plainText]),didPickDocumentsAt:[file])

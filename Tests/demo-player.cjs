@@ -24,6 +24,13 @@ async function run() {
     }
     assert.equal(await button('Next frame').isDisabled(),true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+    await page.locator('summary').filter({hasText:'Simulate the distance'}).click();
+    const slider=page.locator('#qx');
+    await slider.focus();
+    await slider.press('Home');
+    await page.waitForFunction(()=>byId('measurement').textContent.includes('6.4'));
+    await slider.fill('3');
+    await page.waitForFunction(()=>byId('measurement').textContent.endsWith('= 4.'));
     await button('Use video').click();
     await page.locator('video').waitFor();
     assert.equal(await page.locator('video').evaluate(v => v.paused),true);

@@ -20,7 +20,7 @@
     events.push({...t,id:freshID(),at:new Date().toISOString(),kind,text,...extra});
     return true;
   }
-  const assisted = p => p.events.some(e=>['hint','solution','reply','judgment'].includes(e.kind));
+  const assisted = p => p.events.some(e=>['hint','solution','reply','judgment','visualHelp'].includes(e.kind));
   function add(s,p) { s.problems.push(p); s.index=s.problems.length-1; }
   function review(s,t,correction,now=Date.now()) {
     const p=current(s);
@@ -60,6 +60,7 @@
   }
   const instructions={
     ask:'Answer the question about the current problem. Lead with one short, speakable sentence about the visible step. If the misconception is unclear, ask one short probing question.',
+    formula:'Show the governing formula and explain how it works for my current step.',
     explain:'Explain the mechanism of the current step in the course notation. Withhold the final solution.',
     hint:'Give one small hint for the current step. Hold back the solution.',
     steps:'Show the full worked solution to the current problem in the body. Include every necessary operation and the final answer.',
@@ -69,7 +70,7 @@
   };
   function evidenceTrail(p) {
     const latest=kinds=>p.events.filter(e=>kinds.includes(e.kind)).at(-1);
-    return [latest(['attempt','reviewAttempt']),latest(['hint','solution','reply']),latest(['correction','explanation','judgment'])].filter(Boolean);
+    return [latest(['attempt','reviewAttempt']),latest(['hint','solution','reply','visualHelp']),latest(['correction','explanation','judgment'])].filter(Boolean);
   }
   function payload(s,t,action,source,crop,text,summary={}) {
     if(!matches(s,t)||!Object.hasOwn(instructions,action)) throw Error('The study problem changed.');

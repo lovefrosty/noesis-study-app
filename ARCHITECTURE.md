@@ -66,3 +66,11 @@ Opening a handout copies the source and builds a display PDF in the notebook fol
 The tutor UI and service both use `App/StudyUI/tutor-policy.js`. The learner’s action selects the allowed response. The device freezes the selected evidence for a turn and can attach a short excerpt of selected reference text. Saved events carry the assistance level, skill version, source identifiers and ink revision. The return view can surface a due retry independently of the server. Graph export carries this provenance to the computer. A current notebook export is a transfer snapshot. This candidate has no live cross-device session.
 
 A PDF share renders just the writing page and editable strokes into one flattened document. Library backup serializes the recoverable notebook contents and combined graph. The public invite contains an installation URL. Private enrollment is handled separately in Keychain.
+
+## Tutor panel and visual explanations
+
+One bundled tutor web view serves both docked and floating presentations. The canvas and PDF controller retain their identity through layout changes. An explicit formula request selects the formula policy and stores a reply receipt with the problem and selected work. The closest-point lesson computes its diagram and distance from the same slider value on device. Viewing the mechanism creates a deduplicated visual-help event on the active problem. The event counts as assistance in subsequent checks and is included in the bounded evidence available to the tutor.
+
+The public HTTPS path uses system trust. An owner pairing file may additionally pin a certificate for a local Mac hostname. Redirects are refused and the fingerprint stays in the same device-only Keychain item as the tester credential. Dictation uses Apple's on-device recognizer when available. Hosted speech sends the requested reply text to OpenAI.
+
+To exercise the native transport against a real relay, set `NOESIS_LIVE_INVITE` to the path of a private invite when running `scripts/verify-catalyst.sh`. This optional check sends one synthetic image and one speech request, validates the returned source and decodes the audio without playing it.

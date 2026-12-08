@@ -26,7 +26,9 @@ PY
 fi
 swiftc -typecheck "${flags[@]}" App/*.swift Sources/NoesisCore/*.swift
 controllers=(App/DraftStore.swift App/InkCodec.swift App/StudyCapture.swift)
-for check in StudyInkCheck WorkspaceCheck LibraryCheck; do
+checks=(StudyInkCheck WorkspaceCheck LibraryCheck)
+if [[ -n "${NOESIS_LIVE_INVITE:-}" ]]; then checks+=(LiveTutorCheck); fi
+for check in "${checks[@]}"; do
   bundle="$scratch/$check.app/Contents"
   mkdir -p "$bundle/MacOS" "$bundle/Resources"
   cp -R App/StudyUI "$bundle/Resources/"
@@ -35,6 +37,7 @@ import pathlib, plistlib, sys
 folder, name = sys.argv[1:]
 (pathlib.Path(folder)/'Info.plist').write_bytes(plistlib.dumps(dict(
  CFBundleIdentifier='app.noesis.qa.'+name.lower(),CFBundleName=name,CFBundleExecutable=name,
+ NSLocalNetworkUsageDescription='Verify a user-selected private tutor relay.',
  CFBundleVersion='2',CFBundlePackageType='APPL',UIDeviceFamily=[2])))
 PY
   if [[ "$check" == "WorkspaceCheck" ]]; then

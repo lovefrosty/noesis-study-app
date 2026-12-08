@@ -40,6 +40,8 @@ import UniformTypeIdentifiers
     private let nav:UINavigationController
     private var tutor:WKWebView!, online=false, open=false, loaded=false, observationInFlight=false
     private var summary:[[String:Any]]=[], selected=0, activeProblem="", activeSession="", selectedRegion:CGRect?
+    private var floating = UserDefaults.standard.bool(forKey:"study.tutor.floating")
+    private let placementButton = UIButton(type:.system)
     private var tutorFrame:CGRect?, gestureStart=CGRect.zero, split:CGFloat=0.39
     private var observationClock:Timer?
     private var observingEnabled=false
@@ -108,6 +110,12 @@ import UniformTypeIdentifiers
         panel.addSubview(tutor);panel.addSubview(titleBar);panel.addSubview(grip)
         heading.text="Tutor";heading.adjustsFontForContentSizeCategory=true;heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
         let close=button("Close"){[weak self] in self?.setOpen(false)};close.sizeToFit();close.frame=CGRect(x:0,y:0,width:64,height:44);close.autoresizingMask=[.flexibleLeftMargin];titleBar.addSubview(close)
+        placementButton.accessibilityIdentifier="tutor-placement"
+        placementButton.addAction(UIAction { [weak self] _ in
+            guard let self else {return}
+            self.setFloating(!self.floating)
+        },for:.touchUpInside)
+        titleBar.insertSubview(placementButton,belowSubview:close)
         titleBar.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(movePanel)))
         let size=UILabel();size.text="◢";size.textAlignment = .right;size.frame=CGRect(x:0,y:0,width:35,height:28);grip.addSubview(size)
         grip.accessibilityLabel="Resize tutor";grip.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(resizePanel)))
@@ -167,37 +175,84 @@ import UniformTypeIdentifiers
         problemLabel.isHidden = area.width < 540
         header.spacing = area.width < 540 ? 4 : 10
         header.frame=CGRect(x:area.minX+10,y:area.minY,width:max(1,area.width-20),height:48)
-        let width=floor(area.width*split),left=CGRect(x:area.minX,y:top+44,width:width,height:max(1,height-44))
-        // PDFKit's destination contains both a page and a point on it.
-        let destination=reference.bounds.size != left.size ? reference.currentDestination:nil
-        reference.frame=left
-        if let destination {reference.go(to:destination)}
+        let content = CGRect(x:area.minX,y:top,width:area.width,height:height)
+        var writing = content
+        var dock: CGRect?
+        if open && !floating {
+            if area.width >= 700 {
+                let width = min(348,max(246,round(area.width*0.30)))
+                (dock,writing) = content.divided(atDistance:width,from:.maxXEdge)
+            } else {
+                let height = min(content.height * 0.53,340)
+                (dock,writing) = content.divided(atDistance:height,from:.maxYEdge)
+            }
+        }
+        let width=floor(writing.width*split),left=CGRect(x:writing.minX,y:top+44,width:width,height:max(1,writing.height-44))
+        resizeReference(to:left)
         if !initialPDFPosition && left.width>0 {initialPDFPosition=true;restoreReference()}
-        demoView.frame = CGRect(x: left.minX, y: top, width: left.width, height: max(1, height))
+        demoView.frame = CGRect(x: left.minX, y: top, width: left.width, height: max(1, writing.height))
         learn.frame=left;learnActions.frame=CGRect(x:area.minX,y:top,width:width,height:44)
-        divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:height)
-        nav.view.frame=CGRect(x:divider.frame.maxX,y:top,width:max(1,area.maxX-divider.frame.maxX),height:height)
-        layoutPanel()
+        divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:writing.height)
+        nav.view.frame=CGRect(x:divider.frame.maxX,y:top,width:max(1,writing.maxX-divider.frame.maxX),height:writing.height)
+        layoutPanel(dock:dock)
     }
-    private func layoutPanel(){
+
+    private func resizeReference(to frame:CGRect) {
+        let anchor=CGPoint(x:12,y:12)
+        guard initialPDFPosition, reference.bounds.size != frame.size,
+              let page=reference.page(for:anchor,nearest:true) else {reference.frame=frame;return}
+        let point=reference.convert(anchor,to:page)
+        let scale=reference.scaleFactor
+        reference.autoScales=false
+        reference.frame=frame
+        reference.layoutIfNeeded()
+        if scale>0 && reference.scaleFactor != scale {reference.scaleFactor=scale}
+        // Keep the same point on the PDF at the visible leading edge after reflow.
+        var ancestor=reference.documentView?.superview
+        while let view=ancestor, !(view is UIScrollView) {ancestor=view.superview}
+        if let scroll=ancestor as? UIScrollView {
+            let moved=reference.convert(point,from:page)
+            let inset=scroll.adjustedContentInset, offset=scroll.contentOffset
+            let maxX=max(-inset.left,scroll.contentSize.width-scroll.bounds.width+inset.right)
+            let maxY=max(-inset.top,scroll.contentSize.height-scroll.bounds.height+inset.bottom)
+            scroll.setContentOffset(CGPoint(x:min(maxX,max(-inset.left,offset.x+moved.x-anchor.x)),
+                                            y:min(maxY,max(-inset.top,offset.y+moved.y-anchor.y))),animated:false)
+        }
+    }
+
+    private func setFloating(_ value:Bool) {
+        floating=value
+        UserDefaults.standard.set(value,forKey:"study.tutor.floating")
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+    }
+    private func layoutPanel(dock:CGRect?=nil){
         let area=view.bounds.inset(by:view.safeAreaInsets).insetBy(dx:6,dy:6)
         let usable=CGRect(x:area.minX,y:area.minY+48,width:area.width,height:max(1,area.height-48))
         var frame=tutorFrame ?? CGRect(x:usable.maxX-min(340,usable.width*0.49),y:usable.maxY-min(430,usable.height*0.64),width:min(340,usable.width*0.49),height:min(430,usable.height*0.64))
         frame.size.width=min(max(210,frame.width),max(1,usable.width*0.64));frame.size.height=min(max(180,frame.height),max(1,usable.height*0.84))
         frame.origin.x=max(usable.minX,min(frame.minX,usable.maxX-frame.width));frame.origin.y=max(usable.minY,min(frame.minY,usable.maxY-frame.height))
+        if let dock {frame=dock}
+        panel.layer.cornerRadius = floating ? 14 : 0
+        grip.isHidden = !floating
+        placementButton.setTitle(floating ? "Dock" : "Float",for:.normal)
+        placementButton.accessibilityLabel=floating ? "Dock tutor panel" : "Float tutor panel"
         panel.frame=frame;titleBar.frame=CGRect(x:0,y:0,width:frame.width,height:44)
-        heading.frame=CGRect(x:12,y:0,width:max(1,frame.width-84),height:44)
+        heading.frame=CGRect(x:12,y:0,width:max(1,frame.width-132),height:44)
+        placementButton.frame=CGRect(x:frame.width-120,y:0,width:56,height:44)
         titleBar.subviews.last?.frame=CGRect(x:frame.width-64,y:0,width:64,height:44)
-        tutor.frame=CGRect(x:0,y:44,width:frame.width,height:max(1,frame.height-72))
+        tutor.frame=CGRect(x:0,y:44,width:frame.width,height:max(1,frame.height-(floating ? 72 : 44)))
         grip.frame=CGRect(x:frame.width-44,y:frame.height-28,width:44,height:28)
     }
     @objc private func adjustSplit(_ g:UIPanGestureRecognizer){
-        split=max(0.25,min(0.58,(g.location(in:view).x-view.safeAreaInsets.left)/max(1,view.bounds.inset(by:view.safeAreaInsets).width)))
+        let available = nav.view.frame.maxX - reference.frame.minX
+        split=max(0.25,min(0.58,(g.location(in:view).x-reference.frame.minX)/max(1,available)))
         view.setNeedsLayout()
     }
     @objc private func movePanel(_ g:UIPanGestureRecognizer){drag(g,resize:false)}
     @objc private func resizePanel(_ g:UIPanGestureRecognizer){drag(g,resize:true)}
     private func drag(_ g:UIPanGestureRecognizer,resize:Bool){
+        guard floating else {return}
         if g.state == .began {gestureStart=panel.frame}
         let d=g.translation(in:view);var f=gestureStart
         if resize {f.size.width+=d.x;f.size.height+=d.y}else{f.origin.x+=d.x;f.origin.y+=d.y}
@@ -205,6 +260,7 @@ import UniformTypeIdentifiers
     }
     private func setOpen(_ value:Bool){
         guard open != value else{return};open=value;panel.isHidden=false
+        view.setNeedsLayout();view.layoutIfNeeded()
         if value {panel.alpha=0}
         if !value {tutor.endEditing(true);stopVoice()}
         UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0:0.16,delay:0,options:[.beginFromCurrentState,.allowUserInteraction],animations:{
@@ -236,11 +292,14 @@ import UniformTypeIdentifiers
         reference.isHidden = !reading
         learn.isHidden = tabs.selectedSegmentIndex != 1
         learnActions.isHidden = showingDemos
+        let openingDemo=showingDemos && demoView.isHidden
         if !showingDemos && !demoView.isHidden { demoView.pauseAllMediaPlayback() }
         demoView.isHidden = !showingDemos
         if showingDemos {
             if demoView.url == nil, let url = demoURL {
                 demoView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            } else if openingDemo {
+                demoView.evaluateJavaScript("if(typeof reportVisualHelp==='function')reportVisualHelp('animation')")
             }
             return
         }
@@ -378,6 +437,13 @@ import UniformTypeIdentifiers
                     saved = try JSONDecoder().decode([String: Int].self, from: Data(contentsOf: file))
                 }
                 if args["action"] as? String == "load" { replyHandler(saved, nil); return }
+                if args["action"] as? String == "viewed" {
+                    guard !demoView.isHidden, let id=args["id"] as? String, id=="closest-point.v1",
+                          let mode=args["mode"] as? String, ["animation","simulation"].contains(mode),
+                          (saved[id] ?? 0)>0, !activeProblem.isEmpty else {replyHandler(nil,"Invalid lesson context.");return}
+                    event("visualHelp",["id":id,"mode":mode,"session":activeSession,"problem":activeProblem])
+                    replyHandler(true,nil);return
+                }
                 guard args["action"] as? String == "save", let id = args["id"] as? String,
                       id.range(of: "^[a-z0-9][a-z0-9.-]{2,100}$", options: .regularExpression) != nil,
                       let phase = args["phase"] as? Int, (1...3).contains(phase),
@@ -434,7 +500,7 @@ import UniformTypeIdentifiers
             setTool(.demos,enabled:true)
             tabs.selectedSegmentIndex=2
             changeTab()
-            setOpen(false)
+            if floating {setOpen(false)}
             return true
         case "circle","capture","captureForTurn":
             let region=Self.rect(a["rect"])

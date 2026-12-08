@@ -10,3 +10,9 @@ figcaption { margin: .6rem 0 1rem; }
 button, select { font: inherit; min-height: 44px; padding: .45rem .7rem; border-radius: .55rem; }
 .controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
 [hidden] { display: none !important; }
+
+#simulation { margin: .7rem 0; }
+#simulation summary { cursor: pointer; padding: .7rem 0; }
+#simulation canvas, #simulation input { display: block; width: 100%; }
+#simulation input { min-height: 44px; margin: 0; }
+#simulation output { font-variant-numeric: tabular-nums; }

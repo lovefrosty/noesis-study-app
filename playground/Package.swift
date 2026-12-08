@@ -10,8 +10,8 @@ let package = Package(
             name: "Noesis",
             targets: ["NoesisApp"],
             bundleIdentifier: "app.noesis.learning.playground",
-            displayVersion: "0.5.0",
-            bundleVersion: "6",
+            displayVersion: "0.5.1",
+            bundleVersion: "7",
             appIcon: .asset("AppIcon"),
             supportedDeviceFamilies: [.pad],
             supportedInterfaceOrientations: [
@@ -21,7 +21,8 @@ let package = Package(
             capabilities: [
                 .microphone(purposeString: "Dictate a question or optionally detect when you speak to interrupt tutor playback."),
                 .speechRecognition(purposeString: "Turn your spoken question into editable text on this iPad.")
-            ]
+            ],
+            additionalInfoPlistContentFilePath: "LocalTutor.plist"
         )
     ],
     targets: [

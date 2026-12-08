@@ -2,16 +2,16 @@
 // output boundaries. Mathematical correctness still needs a learner or reviewer.
 (function(root) {
   'use strict';
-  const version = '2026-12-07.1';
   const skills = {
     hint: 'Give one small cue about the first uncertain operation, or ask one question that distinguishes two interpretations. Withhold the final answer.',
+    formula: 'Give the applicable formula on its own line in plain mathematical notation, then define the symbols and explain the mechanism in one or two sentences. If no formula is relevant, explain the governing relationship. Use the selected step and withhold the worked answer.',
     explain: 'Explain why the immediate operation works, in two to four short sentences. Use the course notation and at most one new transformation. Withhold the final answer.',
     check: 'Check the submitted transition and its reason. Name the first unsupported step, or exactly what is supported. Use the title "Supported correction" only for a corrected attempt with prior assistance and a sound learner explanation. Use "Step supported" for a supported independent step. Otherwise use "Try again" or "Clarify". Withhold the final answer.',
     solution: 'The learner explicitly requested a worked solution. Show the necessary operations, the final result, and how to check it.',
     observe: 'When the selected ink contains a specific difficulty, use title "Hint available" with a single quiet cue, optionally prefixed by "Possible question: " plus one short candidate question and a newline. For unreadable or inconclusive ink, or a pause alone, use title "Continue" and an empty body.',
     practice: 'Make one fresh problem testing the same operation with a changed cue. Use neutral introductory text. Put its solution only in the answer field, which the app keeps hidden.'
   };
-  const actions = {ask:'hint', hint:'hint', explain:'explain', check:'check', steps:'solution', another:'practice', observe:'observe'};
+  const actions = {ask:'hint', hint:'hint', explain:'explain', formula:'formula', check:'check', steps:'solution', another:'practice', observe:'observe'};
   function planTurn(body) {
     const {action,task,question=''}=body;
     if(action!==undefined && !Object.hasOwn(actions,action)) throw Error('Unknown tutor action.');
@@ -27,6 +27,8 @@
     const structured=['observe','practice','check'].includes(skill);
     let scope={};
     try { scope=JSON.parse(body.context?.text||'{}')||{}; } catch {}
+    // Existing skills keep their receipt version for already installed beta clients.
+    const version=skill==='formula'?'2026-12-07.2':'2026-12-07.1';
     const receipt={skill,version};
     if(typeof scope.session==='string')receipt.session=scope.session.slice(0,160);
     if(typeof scope.problemId==='string')receipt.problem=scope.problemId.slice(0,160);

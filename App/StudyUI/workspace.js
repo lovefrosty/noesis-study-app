@@ -42,7 +42,7 @@ function save(){
   lastSave=lastSave.catch(()=>{}).then(()=>native('save',{snapshot}));lastSave.catch(e=>status('Study record could not save. '+e.message));
   return lastSave;
 }
-const displayKinds={question:'You asked',reply:'Tutor',hint:'Hint shown',solution:'Solution shown',attempt:'Original work',correction:'Work after assistance',explanation:'Your explanation',judgment:'Assessment',practice:'New problem',reviewAttempt:'Later response',reviewQueued:'Later review'};
+const displayKinds={visualHelp:'Visual help viewed',question:'You asked',reply:'Tutor',hint:'Hint shown',solution:'Solution shown',attempt:'Original work',correction:'Work after assistance',explanation:'Your explanation',judgment:'Assessment',practice:'New problem',reviewAttempt:'Later response',reviewQueued:'Later review'};
 let lastSentSelection=null;
 function composerLabels(problem){
   $('ask').textContent=problem.attachment && !problem.draft.trim()?'Ask about this step':'Ask';
@@ -91,7 +91,7 @@ function render(){
   $('practiceShortcuts').hidden = !toolbar.practice;
   $('quickVoice').textContent=dictation?.quick?'Send question':'Ask by voice';
   composerLabels(problem);$('solution').hidden=toolbar.practice;
-  for(const id of ['ask','check','steps','hint','explain','solution'])$(id).disabled=!!request;
+  for(const id of ['ask','check','steps','hint','explain','formula','solution'])$(id).disabled=!!request;
   speechControls();
   $('prediction').hidden=!hintText?.question;
   if(!hintText?.question)$('prediction').open=false;
@@ -295,6 +295,14 @@ async function tick(){
     signal:(hint,question,evidence)=>{hintText={body:hint,question,evidence,revision:metrics.revision};render();}});
 }
 window.studyEvent=async function(kind,v){
+  if(kind==='visualHelp'){
+    if(v.session!==state.session || v.problem!==p().id || v.id!=='closest-point.v1')return;
+    const names={animation:'Closest-point demonstration',simulation:'Closest-point distance simulation'};
+    if(!Object.hasOwn(names,v.mode))return;
+    const added=put('visualHelp',names[v.mode],{origin:'Offline visual lesson',assistance:'assisted',operation:v.id+'/'+v.mode});
+    if(added){render();await save();}
+    return;
+  }
   if(kind==='tools'){toolbar=v;if(state)render();return;}
   if(!state)return;
   if(kind==='flush'){await save();return true;}
@@ -345,7 +353,7 @@ $('reason').oninput=()=>{p().reason=$('reason').value;save();};
 $('confidence').onchange=()=>{p().confidence=$('confidence').value;save();};
 $('aid').onchange=()=>{p().selfReportedUnaided=$('aid').checked;save();};
 $('draft').oninput=()=>{p().draft=$('draft').value;composerLabels(p());save();};
-for(const action of ['ask','steps','another','check','hint','explain'])$(action).onclick=()=>dispatch(action).catch(e=>status(e.message));
+for(const action of ['ask','steps','another','check','hint','explain','formula'])$(action).onclick=()=>dispatch(action).catch(e=>status(e.message));
 function attachReference(problem,selection){
   if(p()!==problem)return;
   const text=String(selection?.text||'').trim().slice(0,500);

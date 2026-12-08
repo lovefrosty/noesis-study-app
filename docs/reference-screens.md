@@ -28,7 +28,7 @@ Can someone tell what is attached and change the selection?
 
 ## Tutor replying
 
-Is the pending answer visible while the third stroke is added?
+Does the dock stay clear of the third stroke while the tutor answers? Does Float keep the same question and selection?
 
 | Landscape | Portrait | Narrow Split View | Large text |
 | --- | --- | --- | --- |

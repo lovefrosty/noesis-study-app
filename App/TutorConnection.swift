@@ -1,10 +1,12 @@
 import SwiftUI
 import Security
+import CryptoKit
 import UniformTypeIdentifiers
 
 struct TutorConnection:Codable {
     let endpoint:URL
     let token:String
+    var certificateSHA256:String?=nil
     var supportsRemoteSpeech:Bool?=nil
     private static var item:[String:Any] { [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.noesis.learning.tutor",kSecAttrAccount as String:"connection"] }
     static func load() throws -> Self? {
@@ -29,6 +31,11 @@ struct TutorConnection:Codable {
               token.range(of:"^[A-Za-z0-9_-]{32,160}$",options:.regularExpression) != nil else {
             throw StudyError.message("Enter the HTTPS service address and private tester code from your invite.")
         }
+        if let pin=certificateSHA256 {
+            guard host.lowercased().hasSuffix(".local"), pin.range(of:"^[0-9a-f]{64}$",options:.regularExpression) != nil else {
+                throw StudyError.message("Choose the pairing file provided by your Mac.")
+            }
+        }
     }
     private func request(_ path:String,_ body:[String:Any]) throws -> URLRequest {
         try validate()
@@ -44,7 +51,7 @@ struct TutorConnection:Codable {
         let config=URLSessionConfiguration.ephemeral
         config.httpCookieStorage=nil
         config.urlCache=nil
-        return URLSession(configuration:config,delegate:NoRedirect(),delegateQueue:nil)
+        return URLSession(configuration:config,delegate:NoRedirect(host:endpoint.host,pin:certificateSHA256),delegateQueue:nil)
     }
     private func check(_ response:URLResponse) throws {
         let status=(response as? HTTPURLResponse)?.statusCode ?? 0
@@ -58,7 +65,13 @@ struct TutorConnection:Codable {
     func verified() async throws -> Self {
         let client=session()
         defer {client.invalidateAndCancel()}
-        let (bytes,response)=try await client.bytes(for:request("v1/pair",[:]))
+        var probe=try request("v1/pair",[:])
+        probe.timeoutInterval=15
+        let bytes:URLSession.AsyncBytes, response:URLResponse
+        do { (bytes,response)=try await client.bytes(for:probe) }
+        catch let error as URLError where certificateSHA256 != nil && [.timedOut,.cannotFindHost,.cannotConnectToHost,.notConnectedToInternet,.dnsLookupFailed].contains(error.code) {
+            throw StudyError.message("Couldn’t reach the paired Mac. Keep the Mac relay open on the same Wi-Fi, allow Noesis under Local Network in Settings, then tap Connect tutor again.")
+        }
         try check(response)
         var data=Data()
         for try await byte in bytes {
@@ -68,7 +81,7 @@ struct TutorConnection:Codable {
         guard let result=try JSONSerialization.jsonObject(with:data) as? [String:Any],result["paired"] as? Bool==true else {
             throw StudyError.message("The service could not confirm this invite.")
         }
-        return Self(endpoint:endpoint,token:token,supportsRemoteSpeech:result["speech"] as? Bool ?? false)
+        return Self(endpoint:endpoint,token:token,certificateSHA256:certificateSHA256,supportsRemoteSpeech:result["speech"] as? Bool ?? false)
     }
     func speech(text:String,voice:String) async throws -> Data {
         let client=session()
@@ -114,11 +127,25 @@ struct TutorConnection:Codable {
     }
 }
 private final class NoRedirect:NSObject,URLSessionTaskDelegate {
+    let host:String?,pin:String?
+    init(host:String?,pin:String?){self.host=host;self.pin=pin}
+    func urlSession(_ session:URLSession,didReceive challenge:URLAuthenticationChallenge,completionHandler:@escaping (URLSession.AuthChallengeDisposition,URLCredential?)->Void){
+        guard let pin else{completionHandler(.performDefaultHandling,nil);return}
+        guard challenge.protectionSpace.authenticationMethod==NSURLAuthenticationMethodServerTrust,
+              challenge.protectionSpace.host.lowercased()==host?.lowercased(),let trust=challenge.protectionSpace.serverTrust,
+              let chain=SecTrustCopyCertificateChain(trust) as? [SecCertificate],let cert=chain.first,
+              SHA256.hash(data:SecCertificateCopyData(cert) as Data).map({String(format:"%02x",$0)}).joined()==pin,
+              SecTrustSetAnchorCertificates(trust,[cert] as CFArray)==errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust,true)==errSecSuccess,
+              SecTrustEvaluateWithError(trust,nil) else{completionHandler(.cancelAuthenticationChallenge,nil);return}
+        completionHandler(.useCredential,URLCredential(trust:trust))
+    }
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping (URLRequest?)->Void){completionHandler(nil)}
 }
 struct TutorConnectionView:View {
     @Environment(\.dismiss) var dismiss
     @State private var address=""
+    @State private var pin:String?
     @State private var token=""
     @State private var issue=""
     @State private var importing=false
@@ -128,7 +155,7 @@ struct TutorConnectionView:View {
             Form {
                 Section("Private tutor service") {
                     Button("Open private invite…"){importing=true}
-                    TextField("HTTPS service address",text:Binding(get:{address},set:{address=$0;token=""}))
+                    TextField("HTTPS service address",text:Binding(get:{address},set:{address=$0;token="";pin=nil}))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Tester access code",text:$token)
                 }
@@ -141,7 +168,7 @@ struct TutorConnectionView:View {
                         defer {connecting=false}
                         do {
                             guard let url=URL(string:address.trimmingCharacters(in:.whitespacesAndNewlines)) else {throw StudyError.message("Enter the service address.")}
-                            let draft=TutorConnection(endpoint:url,token:token.trimmingCharacters(in:.whitespacesAndNewlines))
+                            let draft=TutorConnection(endpoint:url,token:token.trimmingCharacters(in:.whitespacesAndNewlines),certificateSHA256:pin)
                             let saved=try await draft.verified()
                             try saved.save()
                             dismiss()
@@ -152,7 +179,7 @@ struct TutorConnectionView:View {
              .navigationTitle("Tutor connection")
              .toolbar {Button("Close"){dismiss()}.disabled(connecting)}
         }.onAppear {
-            do {if let saved=try TutorConnection.load(){address=saved.endpoint.absoluteString;token=saved.token}}
+            do {if let saved=try TutorConnection.load(){address=saved.endpoint.absoluteString;token=saved.token;pin=saved.certificateSHA256}}
             catch {issue=error.localizedDescription}
         }.fileImporter(isPresented:$importing,allowedContentTypes:[.json]) { result in
             do {
@@ -165,6 +192,7 @@ struct TutorConnectionView:View {
                 let invite=try JSONDecoder().decode(TutorConnection.self,from:bytes)
                 address=invite.endpoint.absoluteString
                 token=invite.token
+                pin=invite.certificateSHA256
                 issue="Check the service address, then tap Connect tutor."
             } catch {issue="Select the private JSON invite supplied by the tutor host."}
         }

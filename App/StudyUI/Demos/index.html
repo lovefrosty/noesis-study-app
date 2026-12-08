@@ -12,6 +12,13 @@
 <figcaption id="caption"></figcaption></figure>
 <section id="predict"><h2>Predict on your page</h2><p id="question"></p><button id="attempt">I've drawn my prediction</button></section>
 <section id="explore" hidden><div class="controls"><button id="mode"></button><button id="prev">Previous frame</button><button id="next">Next frame</button></div>
+<details id="simulation" hidden><summary>Simulate the distance</summary>
+<canvas id="plot" width="480" height="260" aria-hidden="true"></canvas>
+<label for="qx">Position of Q on the horizontal axis</label>
+<input type="range" id="qx" min="-2" max="6" step="0.25" value="0">
+<p><output id="measurement" for="qx"></output></p>
+<p>Moving Q changes the horizontal gap. The vertical gap from P stays 4.</p>
+</details>
 <button id="finish">Try the follow-up</button></section>
 <section id="transfer" hidden><h2>Try it on your page</h2><p id="followup"></p><button id="compare">I've tried it · compare answers</button><p id="answer" hidden></p></section>
 <p id="message" role="status"></p>

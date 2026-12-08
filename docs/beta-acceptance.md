@@ -30,3 +30,8 @@ Require four of five to import their own handout and get a relevant hint on a ci
 Run `node Tests/policy-replay.mjs` to print the fixed cases and human grading rubric. Replay a hint, ambiguous ink, an explicit solution, a stale selection, an interrupted spoken reply and a later unaided attempt. Require every automated boundary check to pass. Have a subject reviewer grade the math, the help level and the usefulness of each reply.
 
 Send one previewed PDF to a recipient without Noesis and inspect the file. Restore a different editable backup and add a stroke. Block wider distribution for lost ink, a reply attached to the wrong page, or private tutor/history material in the shared PDF. Record the pilot results before making a public claim about usability or retention.
+
+
+## 0.5.1 integration check
+
+A real OpenAI Responses call read the number seventeen from a synthetic JPEG and returned the selected page and crop digest. OpenAI speech synthesized the reply. The running private Mac endpoint also accepted its existing invitation, answered the synthetic image question and returned a decodable MP3. The native UI passed the dock, float, ink continuity, formula receipt and visual-help checks with fixture transport. An independent Catalyst network check timed out resolving the Mac’s local hostname during pairing. Check the iPad’s Local Network permission and complete one turn on hardware before marking native pairing verified.
