@@ -215,68 +215,137 @@ struct HistoryGraph:Codable {
     let edges:[Edge]
 }
 
+private extension HistoryGraph.Node {
+    var displayTitle: String { kind == "session" ? "Study session" : label }
+}
+
+private extension HistoryGraph.Edge {
+    func description(from node: HistoryGraph.Node) -> String {
+        let outgoing = from == node.id
+        switch kind {
+        case "hasEvidence": return outgoing ? "Learning evidence" : "Evidence for this problem"
+        case "studiesTopic": return outgoing ? "Topic studied" : "Problem in this topic"
+        case "studied": return outgoing ? "Studied in this session" : "Study session"
+        case "reviewOf": return outgoing ? "Reviews this problem" : "Reviewed later"
+        case "practiceOf": return outgoing ? "Practises this problem" : "Practice problem"
+        case "assesses": return outgoing ? "Assesses this attempt" : "Assessment"
+        case "scheduled": return outgoing ? "Scheduled review" : "Review based on this attempt"
+        default: return kind.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression).capitalized
+        }
+    }
+}
+
 struct HistoryView:View {
     let books:[LocalBook]
     @State private var graphs:[String:HistoryGraph] = [:]
     @State private var issue:String?
     var body:some View {
+        let combined = HistoryGraph.combined(books.compactMap{graphs[$0.id]})
+        let topics = combined.nodes.filter{$0.kind=="topic"}
         List {
             if let issue {Text(issue)}
-            let combined=HistoryGraph.combined(books.compactMap{graphs[$0.id]})
-            let topics=combined.nodes.filter{$0.kind=="topic"}
+            if issue == nil && !combined.nodes.contains(where: {$0.kind=="problem"}) {
+                ContentUnavailableView("No study history yet", systemImage:"point.3.connected.trianglepath.dotted",
+                                       description:Text("Open a notebook and work on a problem. Its attempts and tutor replies will appear here."))
+                    .foregroundStyle(StudyAppearance.foreground).listRowBackground(StudyAppearance.librarySurface)
+            }
             if !topics.isEmpty {
-                Section("Topics") {
-                    ForEach(topics){node in NavigationLink(node.label){GraphNodeView(graph:combined,node:node)}}
-                }
+                Section { ForEach(topics) { node in
+                    NavigationLink { GraphNodeView(graph:combined,node:node) } label: {Label(node.displayTitle,systemImage:"tag")}
+                }} header: { Text("Topics").foregroundStyle(StudyAppearance.accent) }
+                .listRowBackground(StudyAppearance.librarySurface)
             }
             ForEach(books) { book in
-                Section(book.title) {
-                    if let graph=graphs[book.id] {
-                        ForEach(graph.nodes.filter{$0.kind=="problem"}) { node in
-                            NavigationLink(node.label) { GraphNodeView(graph:combined,node:node) }
-                        }
-                    } else {Text("Open this notebook to start its history.").foregroundStyle(.secondary)}
+                let problems = graphs[book.id]?.nodes.filter{$0.kind=="problem"} ?? []
+                if !problems.isEmpty {
+                    Section { ForEach(problems) { node in
+                        NavigationLink { GraphNodeView(graph:combined,node:node) } label: {Text(node.displayTitle)}
+                    }} header: {Text(book.title).foregroundStyle(StudyAppearance.accent)}
+                    .listRowBackground(StudyAppearance.librarySurface)
                 }
             }
-        }.navigationTitle("Learning graph").onAppear {
-            do {for book in books {graphs[book.id]=try LocalLibrary.graph(book)}} catch {issue=error.localizedDescription}
-        }
+        }.foregroundStyle(StudyAppearance.foreground)
+            .studyListAppearance().navigationTitle("Learning graph").onAppear {
+                do {for book in books {graphs[book.id]=try LocalLibrary.graph(book)}} catch {issue=error.localizedDescription}
+            }
     }
 }
-private struct GraphNodeView:View {
+struct GraphNodeView:View {
     let graph:HistoryGraph
     let node:HistoryGraph.Node
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var selectedNodeID: String?
+    private var neighbors:[HistoryGraph.Node] {Array(edges.compactMap(neighbor).prefix(6))}
+    private var edges: [HistoryGraph.Edge] { graph.edges.filter{$0.from==node.id || $0.to==node.id} }
+    private func neighbor(_ edge: HistoryGraph.Edge) -> HistoryGraph.Node? {
+        graph.nodes.first{$0.id == (edge.from == node.id ? edge.to : edge.from)}
+    }
     var body:some View {
         List {
             Section {
-                GeometryReader { bounds in
-                    let center=CGPoint(x:bounds.size.width/2,y:104)
-                    let edges=graph.edges.filter{$0.from==node.id || $0.to==node.id}
-                    let neighbors=edges.prefix(6).compactMap{edge in graph.nodes.first{$0.id==(edge.from==node.id ? edge.to:edge.from)}}
-                    ZStack {
-                        ForEach(Array(neighbors.enumerated()),id:\.offset) { index,other in
-                            let angle=Double(index)*2*Double.pi/Double(max(1,neighbors.count))-Double.pi/2
-                            let point=CGPoint(x:center.x+cos(angle)*max(0,center.x-52),y:center.y+sin(angle)*80)
-                            Path{line in line.move(to:center);line.addLine(to:point)}.stroke(Color.secondary.opacity(0.5),lineWidth:1)
-                            NavigationLink {GraphNodeView(graph:graph,node:other)} label:{
-                                Text(other.kind=="session" ? "Study session":other.label).font(.caption2).lineLimit(2).frame(width:90).padding(4).background(.thinMaterial,in:Capsule())
-                            }.buttonStyle(.plain).position(point)
-                        }
-                        Text(node.kind).font(.caption.bold()).padding(6).background(.tint,in:Capsule()).position(center)
+                VStack(alignment:.leading, spacing:8) {
+                    Text(node.displayTitle).font(.system(.title2,design:.serif,weight:.medium))
+                    if let origin=node.origin {Text(origin).font(.subheadline).foregroundStyle(StudyAppearance.accent)}
+                    if let assistance=node.assistance {Text(assistance.capitalized).font(.subheadline)}
+                    if let at=node.at, let date=try? Date(at,strategy:.iso8601.time(includingFractionalSeconds:true)) {
+                        Text(date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(StudyAppearance.accent)
                     }
-                }.frame(height:208)
-            }
-            Section(node.kind) {Text(node.label);if let at=node.at {Text(at)};if let origin=node.origin {Text(origin)};if let assistance=node.assistance {Text(assistance)}}
-            Section("Connections") {
-                ForEach(graph.edges.filter{$0.from==node.id || $0.to==node.id},id:\.self){ edge in
-                    if let other=graph.nodes.first(where:{$0.id==(edge.from==node.id ? edge.to:edge.from)}) {
+                }.padding(.vertical,6)
+                if !neighbors.isEmpty && !typeSize.isAccessibilitySize {
+                    GeometryReader { geometry in
+                        let width=geometry.size.width
+                        let height=geometry.size.height
+                        let center=CGPoint(x:width * 0.20,y:height / 2)
+                        let targetX=width * 0.67
+                        let rowHeight=height / CGFloat(neighbors.count)
+                        ZStack(alignment:.topLeading) {
+                            Canvas { context,_ in
+                                for index in neighbors.indices {
+                                    let y=(CGFloat(index)+0.5)*rowHeight
+                                    var connector=Path()
+                                    connector.move(to:center)
+                                    connector.addCurve(to:CGPoint(x:targetX,y:y),
+                                                       control1:CGPoint(x:width*0.40,y:center.y),
+                                                       control2:CGPoint(x:width*0.42,y:y))
+                                    context.stroke(connector,with:.color(StudyAppearance.accent),lineWidth:1.5)
+                                }
+                            }
+                            .accessibilityHidden(true)
+                            Text(node.kind.capitalized).font(.subheadline.weight(.semibold)).padding(.horizontal,12)
+                                .frame(minHeight:40).foregroundStyle(Color(uiColor:StudyAppearance.deep))
+                                .background(StudyAppearance.accent,in:Capsule()).position(center)
+                            ForEach(Array(neighbors.enumerated()),id:\.offset) { index,other in
+                                Button { selectedNodeID=other.id } label:{
+                                    Text(other.displayTitle).font(.subheadline).lineLimit(2)
+                                        .multilineTextAlignment(.center).padding(.horizontal,6)
+                                        .frame(width:min(width*0.49,250),height:48)
+                                        .foregroundStyle(StudyAppearance.foreground)
+                                        .background(Color(uiColor:StudyAppearance.deep),in:RoundedRectangle(cornerRadius:10))
+                                }.buttonStyle(.plain)
+                                    .position(x:targetX,y:(CGFloat(index)+0.5)*rowHeight)
+                            }
+                        }.frame(width:width,height:height)
+                    }.frame(height:CGFloat(neighbors.count)*60)
+                }
+            }.listRowBackground(StudyAppearance.librarySurface)
+            Section {
+                ForEach(edges,id:\.self){ edge in
+                    if let other=neighbor(edge) {
                         NavigationLink { GraphNodeView(graph:graph,node:other) } label:{
-                            VStack(alignment:.leading){Text(other.label);Text((edge.from==node.id ? "→ " : "← ")+edge.kind+" · "+other.kind).font(.caption)}
+                            VStack(alignment:.leading, spacing:4) {
+                                Text(other.displayTitle)
+                                Text(edge.description(from:node)).font(.caption).foregroundStyle(StudyAppearance.accent)
+                            }
                         }
                     }
                 }
+            } header: { Text("Connections").foregroundStyle(StudyAppearance.accent) }
+            .listRowBackground(StudyAppearance.librarySurface)
+        }.foregroundStyle(StudyAppearance.foreground)
+            .studyListAppearance().navigationTitle("Learning evidence")
+            .navigationDestination(item:$selectedNodeID){ id in
+                if let next=graph.nodes.first(where:{$0.id==id}) {GraphNodeView(graph:graph,node:next)}
             }
-        }.navigationTitle("Learning evidence")
     }
 }
 

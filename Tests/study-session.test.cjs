@@ -109,3 +109,13 @@ test('changed-cue review and same-problem retry cannot be confused in the graph'
   const repeat=S.reviewProblem(state,handout);
   assert.equal(repeat.prompt,handout.prompt);assert.equal(repeat.reviewCue,'same problem');
 });
+
+test('new sample starts with the projection handout and independent evidence',()=>{
+  const first=S.current(S.create('local-writing-pad','projection'));
+  assert.equal(first.sampleID,'closest-point.v1');
+  assert.equal(first.topic,'Orthogonal projection');
+  assert.equal(S.assisted(first),false);
+  assert.deepEqual(first.events,[]);
+  assert.equal(S.current(S.create('blank',false)).topic,undefined);
+  assert.match(S.current(S.create('legacy',true)).prompt,/Solve 2x/);
+});

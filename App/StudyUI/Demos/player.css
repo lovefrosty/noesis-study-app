@@ -1,18 +1,21 @@
-:root { color-scheme: light dark; font: -apple-system-body; font-family: system-ui, sans-serif; }
-body { margin: 0; color: CanvasText; background: Canvas; }
-main { max-width: 56rem; margin: auto; padding: 1rem; overflow-wrap: anywhere; }
-h1 { font-size: 1.5rem; line-height: 1.15; margin: .2rem 0 1rem; }
-h2 { font-size: 1.1rem; }
-figure { margin: 0; }
-img, video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fcfcfb; }
-figcaption, p { line-height: 1.45; }
-figcaption { margin: .6rem 0 1rem; }
-button, select { font: inherit; min-height: 44px; padding: .45rem .7rem; border-radius: .55rem; }
-.controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
-[hidden] { display: none !important; }
-
-#simulation { margin: .7rem 0; }
-#simulation summary { cursor: pointer; padding: .7rem 0; }
-#simulation canvas, #simulation input { display: block; width: 100%; }
-#simulation input { min-height: 44px; margin: 0; }
-#simulation output { font-variant-numeric: tabular-nums; }
+:root { color-scheme: dark; font: 16px/1.48 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #162e70; color: #f5f7fc }
+@supports (font: -apple-system-body) { :root { font: -apple-system-body; line-height: 1.48 } }
+* { box-sizing: border-box }
+body, figure { margin: 0 }
+main { max-width: 60rem; margin: auto; padding: clamp(12px,3vw,24px); overflow-wrap: anywhere }
+h1 { font: 500 1.5rem/1.16 Georgia, serif; margin: 0 0 .65rem }
+h2 { font-size: 1.08rem; margin: .85rem 0 .35rem }
+figure img, video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #fffefb; border-radius: 8px }
+figcaption { margin: .55rem 0 .85rem; color: #c6cfdf }
+p { margin: .45rem 0 .75rem }
+button, select, summary, input { font: inherit; min-height: 44px; max-width: 100% }
+button, select { color: #f5f7fc; background: #243e7e; border: 1px solid #8799bd; padding: .45rem .75rem; border-radius: 9px; cursor: pointer }
+#attempt, #finish, #compare { background: #c6cfdf; color: #102457; font-weight: 600 }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: .65rem }
+#simulation { border-top: 1px solid #8799bd; margin: .7rem 0 }
+#simulation summary { padding: .7rem 0; cursor: pointer }
+#simulation canvas { display: block; width: 100%; border-radius: 8px }
+#simulation input { display: block; width: 100%; accent-color: #c6cfdf; margin: 0 }
+#simulation output { font-variant-numeric: tabular-nums }
+:focus-visible { outline: 3px solid #f5f7fc; outline-offset: 2px }
+[hidden] { display: none !important }

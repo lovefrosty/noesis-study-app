@@ -185,6 +185,18 @@ const path=require('node:path');
     await contains('history','squared gaps');
     const formula=saved.problems[saved.index].events.at(-1);
     assert.equal(formula.evidence.policy.skill,'formula');assert.equal(formula.assistance,'assisted');
+    const beforeSample=calls.length;
+    await page.evaluate(()=>studyEvent('geometrySample',true));
+    await contains('problem','horizontal axis');
+    await page.locator('#draft').fill('My projection draft');
+    await page.evaluate(()=>studyEvent('geometrySample',true));
+    assert.equal(await page.locator('#draft').inputValue(),'My projection draft');
+    assert.equal(await page.locator('#demo').isVisible(),true);
+    assert.equal(calls.length,beforeSample);
+    for(const width of [250,320,375,768]){
+      await page.setViewportSize({width,height:650});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Tutor overflow at '+width);
+    }
     assert.deepEqual(errors,[]);
     console.log('Speech checks passed: opt-in, selected voice, source-bound first sentence, exact continuation, dictation interruption and stale-turn suppression.');
     console.log('Browser workflows passed: freeze, timeout/retry, probe, reveal, correction, review, microphone denial, restart, stale reply and fresh same-skill problem.');

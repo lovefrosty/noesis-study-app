@@ -9,7 +9,20 @@
     return problem(`Solve ${a}x + ${b} = ${total}.`,
       `Subtract ${b} from both sides.\n${a}x = ${total} − ${b} = ${a*x}.\n\nDivide both sides by ${a}.\nx = ${a*x} ÷ ${a} = ${x}.\n\nCheck by substitution.\n${a}(${x}) + ${b} = ${total}.`, n);
   }
-  const create = (key,sample=true) => ({version:1, session:freshID(), key, index:0, problems:[sample?algebra():problem('Current homework problem')], paused:true});
+  function geometrySample(){
+    const example=problem('Which point on the horizontal axis is closest to P = (3, 4)?',
+      'The closest point is (3, 0). Its distance from P is 4. Moving along the axis adds a horizontal displacement.');
+    example.topic='Orthogonal projection';
+    example.sampleID='closest-point.v1';
+    return example;
+  }
+  function create(key,sample=true){
+    let first;
+    if(sample==='projection')first=geometrySample();
+    else if(sample)first=algebra();
+    else first=problem('Current homework problem');
+    return {version:1,session:freshID(),key,index:0,problems:[first],paused:true};
+  }
   const current = s => s.problems[s.index];
   const stamp = (s, revision) => ({session:s.session, problem:current(s).id, page:s.key, revision});
   const matches = (s,t) => t.session===s.session && t.page===s.key && t.problem===current(s).id;
@@ -130,5 +143,5 @@
     }
     return {version:1,nodes,edges};
   }
-  root.NoesisStudy={learningGraph,algebra,problem,create,current,stamp,matches,record,assisted,add,practice,review,reviewProblem,evidence,evidenceTrail,Observation,payload};
+  root.NoesisStudy={learningGraph,algebra,geometrySample,problem,create,current,stamp,matches,record,assisted,add,practice,review,reviewProblem,evidence,evidenceTrail,Observation,payload};
 })(globalThis);

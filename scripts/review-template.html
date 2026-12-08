@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Noesis · iPad walkthrough</title>
+<style>
+:root{color-scheme:dark;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#102457;color:#f5f7fc}
+*{box-sizing:border-box}body{margin:0}main{width:min(100%,1180px);margin:auto;padding:clamp(10px,2vw,22px)}button,select,textarea{font:inherit}
+button,select{min-height:42px;background:#162e70;color:#f5f7fc;border:1px solid #8799bd;border-radius:10px;padding:5px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#f5f7fc}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true],button[aria-current=page]{background:#c6cfdf;color:#102457}
+:focus-visible{outline:3px solid #f5f7fc;outline-offset:3px}
+header,nav,.tools,.compose,.viewbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}h1{margin:0;font:500 1.22rem Georgia,serif}.viewbar{justify-content:space-between;margin-bottom:9px}
+nav button{border-color:transparent;background:transparent}nav{gap:2px}
+#stage{position:relative;isolation:isolate;overflow:hidden;line-height:0;background:#162e70;margin:auto}
+#screen{width:100%;height:auto;display:block}
+#lessonFrame,.hot,.pin,.placing{position:absolute;transform-origin:top left}
+#lessonFrame{border:0;background:#162e70}
+.hot,.placing{border:0;padding:0;min-height:0;border-radius:0;background:transparent}
+.placing{inset:0;width:100%;height:100%;cursor:crosshair}
+.pin{min-height:0;min-width:0;display:grid;place-items:center;width:26px;height:26px;line-height:1;transform:translate(-50%,-50%);border:2px solid #102457;background:#fff;color:#102457;border-radius:50%;padding:0;pointer-events:none;font-weight:700}
+#caption{margin:10px 0 0;color:#c6cfdf}
+#editor{margin-top:12px}label{display:block}textarea{width:100%;min-height:60px;margin:4px 0 6px;resize:vertical;padding:8px;color:#102457;background:#f5f7fc;border-radius:8px}
+#notes{padding-inline-start:1.6em;overflow-wrap:anywhere}#notes button{background:transparent;border:0;text-decoration:underline;min-height:32px}
+#status{color:#c6cfdf;min-height:1.45em}#tip{margin:2px 0;color:#c6cfdf}
+[hidden]{display:none!important}.presenting main{max-width:1350px}.presenting #caption,.presenting #edit,.presenting #profile,.presenting #editor{display:none}
+@media(max-width:620px){main{padding:9px}header{margin-bottom:6px}.viewbar{align-items:start}button,select{min-height:44px;padding-inline:9px}h1{font-size:1.1rem}.tools{gap:4px}}
+</style></head>
+<body><main>
+<header><h1>Noesis · iPad walkthrough</h1><div class="tools"><button id="edit" aria-pressed="false">Annotate</button><button id="present" aria-pressed="false">Present</button></div></header>
+<div class="viewbar"><nav aria-label="Study workflow"><button data-view="library">Library</button><button data-view="workspace">Notebook</button><button data-view="lesson">Lesson</button><button data-view="graph">Graph</button></nav>
+<select id="profile" aria-label="iPad layout"><option value="landscape">Landscape</option><option value="portrait">Portrait</option><option value="narrow">Split View</option></select></div>
+<div id="stage"><img id="screen" alt="">
+<iframe id="lessonFrame" sandbox="allow-scripts" title="Interactive closest-point lesson" allow="fullscreen" hidden></iframe>
+<button class="hot" id="zoom" aria-label="Expand lesson" hidden></button><button class="hot" id="hide" aria-label="Return to notebook" hidden></button>
+<button class="placing" id="placing" aria-label="Place an edit pin" hidden></button><div id="pins"></div></div>
+<p id="caption"></p>
+<section id="editor" aria-label="Design annotations" hidden><p id="tip">Click a spot on the screen to pin an edit.</p>
+<label for="note">What would you change?</label><textarea id="note" maxlength="1200" rows="2"></textarea>
+<div class="compose"><button id="add" disabled>Save pin</button><button id="copy" disabled>Copy edits for chat</button></div>
+<ol id="notes"></ol><textarea id="copyFallback" aria-label="Edits to copy" readonly hidden></textarea></section><div id="status" role="status"></div>
+</main>
+<script type="application/json" id="data">REVIEW_DATA</script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('data').textContent);
+const el=id=>document.getElementById(id);
+const views=['library','workspace','lesson','graph'];
+const names={library:'Library',workspace:'Notebook',lesson:'Docked lesson',expanded:'Expanded lesson',graph:'Learning graph'};
+const captions={library:'Open a handout, resume a notebook, or revisit learning history.',workspace:'An imported reference, a handwritten prediction, and a tutor draft on the same page.',lesson:'Try the prediction, video, still frames, or distance simulation inside the tutor panel.',expanded:'The same lesson, expanded. Collapse to continue beside the notebook.',graph:'The problem links to its topic, study session, and the visual help used.'};
+const prior=history.state?.noesisReview||{};
+let view=views.includes(prior.view)||prior.view==='expanded'?prior.view:'workspace';
+let profile=Object.hasOwn(data.profiles,prior.profile)?prior.profile:'landscape';
+let editing=false,presenting=false,pending=prior.pending||null,notes=Array.isArray(prior.notes)?prior.notes:[],lessonLoaded=false;
+const frame=el('lessonFrame'),stage=el('stage'),screen=el('screen'),note=el('note');
+note.value=prior.draft||'';
+function save(){try{history.replaceState({noesisReview:{view,profile,pending,notes,draft:note.value}},'')}catch{}}
+function current(){return data.profiles[profile][view]}
+function isLesson(){return view==='lesson'||view==='expanded'}
+function textStatus(message){el('status').textContent=message}
+function position(element,rect,size){
+  element.style.left=(100*rect[0]/size[2])+'%';element.style.top=(100*rect[1]/size[3])+'%';
+  element.style.width=(100*rect[2]/size[2])+'%';element.style.height=(100*rect[3]/size[3])+'%';
+}
+function layout(){
+  if(!isLesson())return;
+  const s=current(),r=s.player,scale=stage.clientWidth/s.stage[2];
+  frame.style.left=(r[0]*scale)+'px';frame.style.top=(r[1]*scale)+'px';frame.style.width=r[2]+'px';frame.style.height=r[3]+'px';frame.style.transform='scale('+scale+')';
+  position(el('zoom'),s.expand,s.stage);position(el('hide'),s.hide,s.stage);
+}
+function mark(pin,label){
+  const spot=document.createElement('span');spot.className='pin';spot.textContent=label;
+  spot.style.left=pin.x+'%';spot.style.top=pin.y+'%';el('pins').append(spot);
+}
+function drawNotes(){
+  el('copyFallback').hidden=true;el('pins').replaceChildren();el('notes').replaceChildren();
+  notes.forEach((n,i)=>{
+    if(editing&&n.view===view&&n.profile===profile)mark(n,String(i+1));
+    const li=document.createElement('li'),remove=document.createElement('button');
+    li.append(document.createTextNode(names[n.view]+' · '+n.profile+' — '+n.text+' '));
+    remove.textContent='Remove';remove.setAttribute('aria-label','Remove pin '+(i+1));
+    remove.onclick=()=>{notes.splice(i,1);drawNotes();save()};li.append(remove);el('notes').append(li);
+  });
+  if(editing&&pending&&pending.view===view&&pending.profile===profile)mark(pending,'+');
+  el('add').disabled=!pending||pending.view!==view||pending.profile!==profile||!note.value.trim()||notes.length>=50;
+  el('copy').disabled=!notes.length;
+}
+function render(){
+ const s=current();if(screen.getAttribute('src')!==s.image)screen.src=s.image;
+ screen.alt=names[view]+'. '+captions[view];el('caption').textContent=captions[view];
+ el('profile').value=profile;
+ document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===(view==='expanded'?'lesson':view))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ frame.hidden=el('zoom').hidden=el('hide').hidden=!isLesson();
+ if(isLesson()&&!lessonLoaded){lessonLoaded=true;frame.srcdoc=data.lesson}
+ if(!isLesson()&&lessonLoaded)frame.contentWindow.postMessage('pause','*');
+ el('zoom').setAttribute('aria-label',view==='expanded'?'Collapse lesson':'Expand lesson');
+ el('editor').hidden=el('placing').hidden=!editing;
+ el('edit').setAttribute('aria-pressed',String(editing));el('present').setAttribute('aria-pressed',String(presenting));
+ el('present').textContent=presenting?'Exit presentation':'Present';document.body.classList.toggle('presenting',presenting);
+ layout();drawNotes();
+}
+function navigate(next){view=next;textStatus('');render();save()}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+el('profile').onchange=e=>{profile=e.target.value;render();save()};
+el('zoom').onclick=()=>navigate(view==='expanded'?'lesson':'expanded');el('hide').onclick=()=>navigate('workspace');
+el('edit').onclick=()=>{editing=!editing;if(editing&&lessonLoaded)frame.contentWindow.postMessage('pause','*');textStatus('');render()};
+el('placing').onclick=e=>{
+ const b=stage.getBoundingClientRect();
+ const clamp=n=>Math.max(0,Math.min(100,Math.round(n)));
+ pending={view,profile,x:e.detail?clamp((e.clientX-b.left)*100/b.width):50,y:e.detail?clamp((e.clientY-b.top)*100/b.height):50};
+ textStatus('Pin placed.');drawNotes();save();note.focus();
+};
+note.oninput=()=>{drawNotes();save()};
+el('add').onclick=()=>{if(el('add').disabled)return;notes.push({...pending,text:note.value.trim()});pending=null;note.value='';drawNotes();save();textStatus('Pin saved.')};
+el('copy').onclick=async()=>{const text=notes.map((n,i)=>(i+1)+'. '+names[n.view]+' ('+n.profile+', '+n.x+'% across, '+n.y+'% down): '+n.text).join('\n');
+ try{await navigator.clipboard.writeText(text);textStatus('Edits copied. Paste them into this chat.')}
+ catch{const box=el('copyFallback');box.value=text;box.hidden=false;box.select();textStatus('Press ⌘C or Ctrl+C to copy the selected edits.')}
+};
+el('present').onclick=async()=>{presenting=!presenting;editing=false;textStatus('');render();
+ try{if(presenting)await document.documentElement.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch{}};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&presenting){presenting=false;render()}});
+new ResizeObserver(layout).observe(stage);
+render();
+</script></body></html>

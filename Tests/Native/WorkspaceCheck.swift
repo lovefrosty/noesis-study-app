@@ -38,12 +38,17 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
     func makeUIViewController(context:Context)->UIViewController {
         let id=String(repeating:"d",count:64),key=id+"/l/"+UUID().uuidString
         let packet=PagePacket(version:1,session:UUID().uuidString,fingerprint:String(repeating:"1",count:64),
-            key:key,title:"Synthetic notebook",page:3,content:PageContent(notes:"PRIVATE-NOTE-73A1",strokes:[],bounds:BoardRect(x:0,y:0,width:800,height:1080)),
+            key:key,title:"Study notebook",page:3,content:PageContent(notes:"PRIVATE-NOTE-73A1",strokes:[],bounds:BoardRect(x:0,y:0,width:800,height:1080)),
             source:SourceSize(width:800,height:1080),image:"data:image/png;base64,",remotePage:7)
         do {
             let directory=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let board=try PencilBoardController(packet:packet,commit:nil,localPaper:true,draftDirectory:directory.appendingPathComponent("drafts"),close:{})
-            let host=try StudyWorkspace(board:board,packet:packet,studyDirectory:directory.appendingPathComponent("study"),voice:StudyVoice(renderToBuffer:true),send:{body,_ in
+            let study=directory.appendingPathComponent("study")
+            try FileManager.default.createDirectory(at:study,withIntermediateDirectories:true)
+            guard StudyWorkspace.examplePDF()?.write(to:study.appendingPathComponent("reference.pdf")) == true else {
+                throw StudyError.message("Missing sample reference fixture")
+            }
+            let host=try StudyWorkspace(board:board,packet:packet,studyDirectory:study,voice:StudyVoice(renderToBuffer:true),send:{body,_ in
                 try await Task.sleep(nanoseconds:1_300_000_000)
                 let c=body["context"] as! [String:Any]
                 precondition(c["page"] as? Int==7 && c["pageImage"] as? String=="")
@@ -71,9 +76,9 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
             guard let png = image.pngData() else { throw StudyError.message("Missing screenshot: " + name) }
             try png.write(to: captures.appendingPathComponent(name + ".png"))
         }
-        func captureHome(_ name: String, _ overview: LibraryOverview) async throws {
+        func captureScreen<Content:View>(_ name: String, _ content: Content) async throws {
             guard captures != nil, let scene = host.view.window?.windowScene else { return }
-            let preview = UIHostingController(rootView: NoesisHome(previewBooks: overview.lastBook.map { [$0] } ?? [], previewOverview: overview))
+            let preview = UIHostingController(rootView:content)
             let window = UIWindow(windowScene: scene)
             window.frame = host.view.window!.frame
             window.rootViewController = qaViewport(preview)
@@ -81,6 +86,9 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
             defer { window.isHidden = true }
             try await Task.sleep(nanoseconds: 250_000_000)
             try capture(name, preview.view)
+        }
+        func captureHome(_ name:String, _ overview:LibraryOverview) async throws {
+            try await captureScreen(name,NoesisHome(previewBooks:overview.lastBook.map{[$0]} ?? [],previewOverview:overview))
         }
         func all(_ view:UIView)->[UIView]{[view]+view.subviews.flatMap(all)}
         func require(_ ok:Bool,_ message:String)throws{if !ok{throw StudyError.message(message)}}
@@ -97,7 +105,8 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try await until("document.getElementById('problem')?.textContent")
         _=try await js("await window.studyEvent('problem', 'Solve 2x + 3 = 11.');")
         try await until("document.getElementById('problem').textContent.includes('2x')")
-        let readingPage=pdf.document!.page(at:1)!
+        let exampleReference=pdf.document!
+        let readingPage=exampleReference.page(at:1)!
         // Anchor inside the actual page rather than the empty margin around a fit-to-window spread.
         pdf.autoScales=false
         pdf.scaleFactor=1.6
@@ -216,7 +225,10 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
             guard let box=try await demoJS("const b=film.getBoundingClientRect(); return [b.x,b.y,b.width,b.height]") as? [Double], box.count==4 else {throw StudyError.message("Missing film bounds")}
             let filmRect=demo.convert(CGRect(x:box[0],y:box[1],width:box[2],height:box[3]),to:host.view)
             func rect(_ r:CGRect)->[CGFloat] {[r.minX,r.minY,r.width,r.height]}
-            let bounds=["film":rect(filmRect),"stage":rect(host.view.bounds),"expand":rect(resize.convert(resize.bounds,to:host.view))]
+            let bounds=["film":rect(filmRect),"stage":rect(host.view.bounds),
+                        "player":rect(demo.convert(demo.bounds,to:host.view)),
+                        "hide":rect(dismiss.convert(dismiss.bounds,to:host.view)),
+                        "expand":rect(resize.convert(resize.bounds,to:host.view))]
             try JSONEncoder().encode(bounds).write(to:captures.appendingPathComponent(name+".json"))
         }
         let dockFrame=panel.frame
@@ -267,6 +279,106 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(try PKDrawing(data:recovered.drawing).strokes.count==3,"Export lost editable ink")
         try require(try Data(contentsOf:exported.appendingPathComponent("study/References/source.txt"))==Data(contentsOf:file),"Reference export changed original")
         print("Native local export passed: imported text rendered; original bytes, three editable strokes, PNG and learning graph topic recovered.")
+        if captures != nil {
+            // Presentation fixtures use the same notebook, PDF renderer, PencilKit and
+            // lesson as the beta. The test transport remains synthetic.
+            _=try await js("await window.studyEvent('geometrySample',true)")
+            try await until("p().sampleID==='closest-point.v1' && !document.getElementById('demo').hidden")
+            let exampleID=try await js("return p().id") as? String
+            _=try await js("await window.studyEvent('geometrySample',true)")
+            try require(try await js("return p().id") as? String == exampleID, "Opening the practice example duplicated the problem")
+            // An imported single-page copy demonstrates the same handout path a tester uses.
+            let handout=PDFDocument()
+            handout.insert(exampleReference.page(at:2)!.copy() as! PDFPage,at:0)
+            let handoutURL=directory.appendingPathComponent("Projection practice.pdf")
+            try require(handout.write(to:handoutURL),"Could not write presentation handout")
+            host.documentPicker(UIDocumentPickerViewController(forOpeningContentTypes:[.pdf]),didPickDocumentsAt:[handoutURL])
+            let projectionPage=pdf.document!.page(at:0)!
+            pdf.autoScales=false
+            pdf.scaleFactor=max(0.1,(pdf.bounds.width-12)/projectionPage.bounds(for:.mediaBox).width)
+            pdf.go(to:PDFDestination(page:projectionPage,at:CGPoint(x:0,y:620)))
+            let paths: [[[Double]]] = [
+                [[44,310],[88,309],[182,308],[285,308],[387,307],[453,307],[441,301]],
+                [[453,307],[441,314]], [[83,353],[83,286],[84,221],[83,141],[84,76],[77,89]],
+                [[84,76],[90,90]], [[80,142],[89,142]], [[305,304],[305,313]],
+                [[301,142],[306,137],[311,142],[306,147],[301,142]],
+                [[319,144],[320,121],[330,120],[336,124],[334,131],[322,134]],
+                [[56,130],[48,143],[61,143]], [[59,132],[58,152]],
+                [[297,329],[308,327],[312,332],[303,338],[312,340],[312,346],[300,348]],
+                [[305,154],[305,172]], [[305,186],[305,206]], [[305,219],[305,239]],
+                [[305,253],[305,273]], [[305,282],[305,300]], [[294,307],[294,296],[305,296]]
+            ]
+            let strokes=paths.enumerated().map { i, path in
+                PortableStroke(id:"projection-" + String(i),tool:"pen",
+                               color:i >= 10 ? "#657493" : "#22385E",width:i >= 10 ? 2.4 : 3.2,
+                               points:path.map{[$0[0],$0[1],1]})
+            }
+            canvas.drawing=codec.drawing(strokes,geometry:board.testGeometry)
+            let pageScale=min(1.5, max(0.25, (canvas.bounds.width-24)/480))
+            canvas.setZoomScale(pageScale,animated:false)
+            canvas.setContentOffset(CGPoint(x:board.testGeometry.originX*pageScale-8,y:board.testGeometry.originY*pageScale-15),animated:false)
+            _=try await js("const d=document.getElementById('draft');d.value='Why is the perpendicular distance shortest?';d.dispatchEvent(new Event('input'))")
+            try await Task.sleep(nanoseconds:250_000_000)
+            try capture("08-projection-workspace",host.view)
+            _=try await js("document.getElementById('demo').click()")
+            try await until("document.getElementById('demo').hidden")
+            _=try await demoJS("frames=true; display(); window.scrollTo(0,0)")
+            try await Task.sleep(nanoseconds:250_000_000)
+            try capture("09-projection-preview",host.view)
+            _=try await demoJS("frames=false;display();film.pause();film.currentTime=4;window.scrollTo(0,0)")
+            try await Task.sleep(nanoseconds:300_000_000)
+            try await capturePlayer("10-projection-animation")
+            resize.sendActions(for:.touchUpInside)
+            try await Task.sleep(nanoseconds:250_000_000)
+            try await capturePlayer("11-projection-expanded")
+            resize.sendActions(for:.touchUpInside)
+            dismiss.sendActions(for:.touchUpInside)
+            let data=try await js("return JSON.stringify(S.learningGraph(state))") as! String
+            let evidence=try JSONDecoder().decode(HistoryGraph.self,from:Data(data.utf8))
+            guard let node=evidence.nodes.first(where:{$0.id==exampleID}) else{throw StudyError.message("Missing presentation problem")}
+            try await captureScreen("12-learning-evidence",NavigationStack{GraphNodeView(graph:evidence,node:node).navigationBarTitleDisplayMode(.inline)})
+            try await captureScreen("13-empty-history",NavigationStack{HistoryView(books:[]).navigationBarTitleDisplayMode(.inline)})
+        }
+        let emptyFolder=directory.appendingPathComponent("empty")
+        let emptyBoard=try PencilBoardController(packet:packet,commit:nil,localPaper:true,draftDirectory:emptyFolder.appendingPathComponent("drafts"),close:{})
+        let blank=try StudyWorkspace(board:emptyBoard,packet:packet,studyDirectory:emptyFolder.appendingPathComponent("study"))
+        blank.loadViewIfNeeded()
+        let children=all(blank.view)
+        let placeholder=children.compactMap{$0 as? UILabel}.first{$0.text=="Open a handout to read beside your notes."}
+        try require(placeholder?.isHidden==false,"Blank notebook lost the import prompt")
+        try require(children.compactMap{$0 as? PDFView}.first?.document == nil,"Blank notebook includes an unrelated handout")
+        blank.documentPicker(UIDocumentPickerViewController(forOpeningContentTypes:[.plainText]),didPickDocumentsAt:[file])
+        try require(placeholder?.isHidden==true,"Placeholder covers an imported reference")
+        blank.shutdown()
+        if captures?.lastPathComponent == "landscape", let scene=host.view.window?.windowScene {
+            var samplePacket=packet
+            samplePacket.key=LocalBook.pad.id
+            samplePacket.title=LocalBook.pad.title
+            let sampleFolder=directory.appendingPathComponent("fresh-sample")
+            let sampleBoard=try PencilBoardController(packet:samplePacket,commit:nil,localPaper:true,draftDirectory:sampleFolder.appendingPathComponent("ink"),close:{})
+            let sampleHost=try StudyWorkspace(board:sampleBoard,packet:samplePacket,studyDirectory:sampleFolder.appendingPathComponent("study"))
+            let sampleWindow=UIWindow(windowScene:scene)
+            sampleWindow.frame=host.view.window!.frame
+            sampleWindow.rootViewController=qaViewport(sampleHost)
+            sampleWindow.isHidden=false
+            defer {sampleHost.shutdown();sampleWindow.isHidden=true}
+            let sampleViews=all(sampleHost.view)
+            let sampleWeb=sampleViews.compactMap{$0 as? WKWebView}.first{$0.accessibilityIdentifier=="study-tutor"}!
+            let sampleAsk=sampleViews.compactMap{$0 as? UIButton}.first{$0.accessibilityLabel=="Open tutor"}!
+            sampleAsk.sendActions(for:.touchUpInside)
+            var ready=false
+            for _ in 0..<100 {
+                ready=(try? await sampleWeb.callAsyncJavaScript(
+                    "return p().sampleID==='closest-point.v1' && !$('connectionNote').hidden && !$('demo').hidden && p().events.length===0",
+                    arguments:[:],in:nil,contentWorld:.page)) as? Bool == true
+                if ready {break}
+                try await Task.sleep(nanoseconds:50_000_000)
+            }
+            try require(ready,"First sample did not open its matching offline projection lesson")
+            let samplePDF=sampleViews.compactMap{$0 as? PDFView}.first!
+            try require(samplePDF.visiblePages.contains(samplePDF.document!.page(at:2)!),"First sample reference and tutor problem differ")
+            print("First-run sample passed: matching PDF, quiet offline tutor, optional animation and no assistance before use.")
+        }
         host.shutdown()
     }
 }

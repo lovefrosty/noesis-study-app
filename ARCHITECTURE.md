@@ -74,3 +74,9 @@ One bundled tutor web view serves both docked and floating presentations. The ca
 The public HTTPS path uses system trust. An owner pairing file may additionally pin a certificate for a local Mac hostname. Redirects are refused and the fingerprint stays in the same device-only Keychain item as the tester credential. Dictation uses Apple's on-device recognizer when available. Hosted speech sends the requested reply text to OpenAI.
 
 To exercise the native transport against a real relay, set `NOESIS_LIVE_INVITE` to the path of a private invite when running `scripts/verify-catalyst.sh`. This optional check sends one synthetic image and one speech request, validates the returned source and decodes the audio without playing it.
+
+## Visual presentation
+
+The SwiftUI library and history views, the UIKit workspace and its PencilKit navigation use the palette in `App/StudyAppearance.swift`. The two bundled WebKit documents have local stylesheets. Royal blue frames the workspace, silver marks actions and secondary information, and the document and writing surfaces use a light paper background. Screen size determines the tutor placement. Accessibility text sizes use the complete list of graph connections in place of a compact diagram.
+
+The desktop presentation is generated from synthetic native captures. It embeds a copy of the bundled lesson in an isolated frame. Resizing the frame preserves its state. The walkthrough has no tutor service or notebook storage access. Review pins are scoped to one screen and device layout in browser tab history.

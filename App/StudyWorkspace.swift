@@ -28,6 +28,7 @@ import UniformTypeIdentifiers
         var enabled: Bool { UserDefaults.standard.bool(forKey: "study.toolbar." + rawValue) }
     }
     private let toolsButton = UIButton(type: .system)
+    private var compactHeader:Bool?
     private var tutorTools: [String: Bool] {
         ["demos": OptionalTool.demos.enabled, "voice": OptionalTool.voice.enabled, "practice": OptionalTool.practice.enabled]
     }
@@ -37,6 +38,9 @@ import UniformTypeIdentifiers
     private var visual: VisualPresentation = .hidden
     private let visualBar=UIStackView(), expandVisual=UIButton(type:.system)
 
+    private let referencePlaceholder = UILabel()
+    private let wordmark = UILabel()
+    private let dividerHandle = UIView()
     private let problemLabel=UILabel()
     private let header=UIStackView(), reference=PDFView(), learn=UITextView(), learnActions=UIButton(type:.system)
     private let heading=UILabel(), panel=UIView(), titleBar=UIView(), grip=UIView(), divider=UIView(), hint=UIButton(type:.system)
@@ -50,6 +54,8 @@ import UniformTypeIdentifiers
     private var observationClock:Timer?
     private var observingEnabled=false
     private var validRequest=UUID(), studyURL:URL?
+    private var newSample=false
+    private var showingExampleReference=false
     private var initialPDFPosition=false, sessionOpen=true
     private let disk=DispatchQueue(label:"app.noesis.study-store",qos:.utility)
 
@@ -80,40 +86,81 @@ import UniformTypeIdentifiers
         let b=UIButton(type:.system);b.setTitle(title,for:.normal);b.addAction(UIAction{_ in block()},for:.touchUpInside);return b
     }
     override func viewDidLoad(){
-        super.viewDidLoad();view.backgroundColor = .systemBackground
+        super.viewDidLoad()
+        view.backgroundColor = StudyAppearance.royal
+        header.tintColor = StudyAppearance.snow
+        wordmark.text = "Noesis"
+        wordmark.font = UIFont(descriptor: UIFont.preferredFont(forTextStyle: .headline).fontDescriptor.withDesign(.serif) ?? UIFont.preferredFont(forTextStyle: .headline).fontDescriptor, size: 0)
+        wordmark.textColor = StudyAppearance.snow
+        wordmark.setContentHuggingPriority(.required, for: .horizontal)
+        tabs.selectedSegmentTintColor = StudyAppearance.silver
+        tabs.backgroundColor = StudyAppearance.deep
+        tabs.setTitleTextAttributes([.foregroundColor: StudyAppearance.snow], for: .normal)
+        tabs.setTitleTextAttributes([.foregroundColor: StudyAppearance.deep], for: .selected)
+        ask.configuration = .filled()
+        ask.configuration?.baseBackgroundColor = StudyAppearance.silver
+        ask.configuration?.baseForegroundColor = StudyAppearance.deep
+        ask.configuration?.cornerStyle = .capsule
+        ask.configuration?.image = UIImage(systemName: "bubble.left")
+        ask.configuration?.imagePadding = 6
+        ask.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12)
+        ask.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        toolsButton.setImage(UIImage(systemName: "slider.horizontal.3"), for: .normal)
+        toolsButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        toolsButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        hint.tintColor = StudyAppearance.snow
+        problemLabel.textColor = StudyAppearance.silver
         voice.interrupted = { [weak self] id in self?.event("learnerSpeaking",id) }
         voice.playbackError = { [weak self] id, message in self?.event("speechError",["id":id,"message":message]) }
         voice.finished = { [weak self] id in self?.event("speechEnded",id) }
         tabs.selectedSegmentIndex=0;tabs.addTarget(self,action:#selector(changeTab),for:.valueChanged)
         ask.setTitle("Ask",for:.normal);ask.addAction(UIAction{[weak self] _ in self?.setOpen(!(self?.open ?? false))},for:.touchUpInside)
-        hint.setTitle("Hint available",for:.normal);hint.isHidden=true
+        hint.accessibilityLabel="Hint available";hint.isHidden=true
         hint.addAction(UIAction{[weak self] _ in self?.setOpen(true);self?.event("hint",true)},for:.touchUpInside)
         ask.accessibilityLabel="Open tutor";header.spacing=10;header.alignment = .center
         problemLabel.font = .preferredFont(forTextStyle:.subheadline)
         problemLabel.textAlignment = .center;problemLabel.lineBreakMode = .byTruncatingTail
         problemLabel.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
-        toolsButton.setTitle("Tools", for: .normal)
+        toolsButton.toolTip = "Study tools"
         toolsButton.accessibilityLabel = "Customize study tools"
         toolsButton.showsMenuAsPrimaryAction = true
         refreshTools()
-        [tabs,problemLabel,hint,toolsButton,ask].forEach{header.addArrangedSubview($0)};view.addSubview(header)
+        [wordmark,tabs,problemLabel,UIView(),hint,toolsButton,ask].forEach{header.addArrangedSubview($0)};view.addSubview(header)
         NotificationCenter.default.addObserver(self,selector:#selector(changeTab),name:.PDFViewSelectionChanged,object:reference)
         reference.autoScales=true;reference.displayMode = .singlePageContinuous;reference.displayDirection = .vertical
-        view.addSubview(reference);view.addSubview(learn);learn.isEditable=false;learn.font = .preferredFont(forTextStyle:.body)
+        view.addSubview(reference)
+        referencePlaceholder.text = "Open a handout to read beside your notes."
+        referencePlaceholder.numberOfLines = 0
+        referencePlaceholder.textAlignment = .center
+        referencePlaceholder.textColor = StudyAppearance.graphite
+        referencePlaceholder.font = .preferredFont(forTextStyle:.body)
+        referencePlaceholder.adjustsFontForContentSizeCategory = true
+        view.addSubview(referencePlaceholder)
+        view.addSubview(learn);learn.isEditable=false;learn.font = .preferredFont(forTextStyle:.body)
         learn.textContainerInset=UIEdgeInsets(top:12,left:10,bottom:12,right:10)
         view.addSubview(learnActions);learnActions.showsMenuAsPrimaryAction=true
         addChild(nav);view.addSubview(nav.view);nav.didMove(toParent:self)
-        divider.backgroundColor = .tertiarySystemFill;view.addSubview(divider)
+        reference.backgroundColor = StudyAppearance.silver
+        learn.backgroundColor = StudyAppearance.paper
+        learn.textColor = StudyAppearance.deep
+        learnActions.tintColor = StudyAppearance.snow
+        learnActions.backgroundColor = StudyAppearance.raised
+        divider.backgroundColor = StudyAppearance.deep
+        dividerHandle.backgroundColor = StudyAppearance.silver
+        dividerHandle.layer.cornerRadius = 1.5
+        dividerHandle.isUserInteractionEnabled = false
+        divider.addSubview(dividerHandle)
+        view.addSubview(divider)
         divider.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(adjustSplit)))
-        panel.backgroundColor = .secondarySystemBackground;panel.layer.cornerRadius=14;panel.clipsToBounds=true
-        panel.layer.borderWidth=1;panel.layer.borderColor=UIColor.separator.cgColor;view.addSubview(panel)
+        panel.backgroundColor = StudyAppearance.royal;panel.tintColor = StudyAppearance.snow;titleBar.backgroundColor = StudyAppearance.deep;panel.layer.cornerRadius=14;panel.clipsToBounds=true
+        panel.layer.borderWidth=1;panel.layer.borderColor=StudyAppearance.edge.cgColor;view.addSubview(panel)
         let config=WKWebViewConfiguration();config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"study")
         tutor=WKWebView(frame:.zero,configuration:config);tutor.navigationDelegate=self;tutor.isOpaque=false
         tutor.accessibilityIdentifier = "study-tutor"
         panel.addSubview(tutor);panel.addSubview(titleBar);panel.addSubview(grip)
-        heading.text="Tutor";heading.adjustsFontForContentSizeCategory=true;heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
-        let close=button("Close"){[weak self] in self?.setOpen(false)};close.sizeToFit();close.frame=CGRect(x:0,y:0,width:64,height:44);close.autoresizingMask=[.flexibleLeftMargin];titleBar.addSubview(close)
+        heading.textColor=StudyAppearance.snow;heading.text="Tutor";heading.adjustsFontForContentSizeCategory=true;heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)
+        let close=button("Close"){[weak self] in self?.setOpen(false)};close.accessibilityLabel="Close tutor";close.setTitle(nil,for:.normal);close.setImage(UIImage(systemName:"xmark"),for:.normal);close.sizeToFit();close.frame=CGRect(x:0,y:0,width:64,height:44);close.autoresizingMask=[.flexibleLeftMargin];titleBar.addSubview(close)
         placementButton.accessibilityIdentifier="tutor-placement"
         placementButton.addAction(UIAction { [weak self] _ in
             guard let self else {return}
@@ -121,7 +168,7 @@ import UniformTypeIdentifiers
         },for:.touchUpInside)
         titleBar.insertSubview(placementButton,belowSubview:close)
         titleBar.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(movePanel)))
-        let size=UILabel();size.text="◢";size.textAlignment = .right;size.frame=CGRect(x:0,y:0,width:35,height:28);grip.addSubview(size)
+        let size=UILabel();size.textColor=StudyAppearance.silver;size.text="◢";size.textAlignment = .right;size.frame=CGRect(x:0,y:0,width:35,height:28);grip.addSubview(size)
         grip.accessibilityLabel="Resize tutor";grip.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(resizePanel)))
         panel.isHidden=true
         #if SWIFT_PACKAGE
@@ -148,8 +195,10 @@ import UniformTypeIdentifiers
             self.showVisual(self.visual == .expanded ? .inline : .expanded)
         },for:.touchUpInside)
         let visualTitle=UILabel()
-        visualTitle.text="Animation"
+        visualTitle.text="Animation";visualTitle.textColor=StudyAppearance.silver
         visualTitle.font = .preferredFont(forTextStyle:.subheadline)
+        visualTitle.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        returnToChat.setContentHuggingPriority(.required, for: .horizontal)
         visualTitle.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
         visualBar.spacing=10
         for item in [visualTitle,expandVisual,returnToChat] as [UIView] {visualBar.addArrangedSubview(item)}
@@ -165,7 +214,10 @@ import UniformTypeIdentifiers
         if let url=studyURL {tutor.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())}
         else {board.showError("Study controls are missing from this build.")}
         let stored=folder.appendingPathComponent("reference.pdf")
-        reference.document=PDFDocument(url:stored) ?? Self.examplePDF()
+        let savedDocument = FileManager.default.fileExists(atPath:stored.path) ? PDFDocument(url:stored) : nil
+        showingExampleReference=savedDocument == nil && packet.key == LocalBook.pad.id
+        newSample = showingExampleReference && !FileManager.default.fileExists(atPath:folder.appendingPathComponent("session.json").path)
+        reference.document=savedDocument ?? (showingExampleReference ? Self.examplePDF() : nil)
         changeTab()
         network.pathUpdateHandler={ [weak self] path in Task { @MainActor in self?.online=path.status == .satisfied } }
         observationClock=Timer.scheduledTimer(withTimeInterval:5,repeats:true){[weak self] _ in
@@ -180,20 +232,71 @@ import UniformTypeIdentifiers
         NotificationCenter.default.addObserver(self,selector:#selector(background),name:UIApplication.didEnterBackgroundNotification,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(activeAgain),name:UIApplication.didBecomeActiveNotification,object:nil)
     }
-    private static func examplePDF()->PDFDocument? {
+    static func examplePDF()->PDFDocument? {
         let frame=CGRect(x:0,y:0,width:480,height:620)
         let data=UIGraphicsPDFRenderer(bounds:frame).pdfData{ctx in
-            for (title,body) in [("Balancing an equation","Apply the same operation to both sides of an equality."),("Algebra practice","Solve 2x + 3 = 11.\n\nWhich operation would you undo first?")]{
-                ctx.beginPage();(title as NSString).draw(at:CGPoint(x:32,y:45),withAttributes:[.font:UIFont.systemFont(ofSize:24,weight:.semibold),.foregroundColor:UIColor.black])
-                (body as NSString).draw(in:frame.insetBy(dx:32,dy:100),withAttributes:[.font:UIFont.systemFont(ofSize:18),.foregroundColor:UIColor.black])
+            let pages = [
+                ("Linear equations", "Balancing an equation", "Apply the same operation to both sides of an equality.", "If two expressions are equal, changing both by the same amount keeps them equal."),
+                ("Linear equations", "Algebra practice", "Solve 2x + 3 = 11.", "Which operation would you undo first?"),
+                ("Geometry", "Find the closest point", "Sketch P = (3, 4).", "Which point on the horizontal axis is closest to P? Mark your prediction on the writing page.")
+            ]
+            for (index, page) in pages.enumerated() {
+                ctx.beginPage()
+                StudyAppearance.paper.setFill()
+                UIRectFill(frame)
+                let cg = ctx.cgContext
+                StudyAppearance.royal.setFill()
+                cg.fill(CGRect(x: 0, y: 0, width: frame.width, height: 8))
+                func draw(_ text:String, y:CGFloat, font:UIFont, color:UIColor, height:CGFloat) {
+                    (text as NSString).draw(in:CGRect(x:32,y:y,width:416,height:height), withAttributes:[.font:font,.foregroundColor:color])
+                }
+                draw(page.0, y:36, font:.systemFont(ofSize:14, weight:.semibold), color:StudyAppearance.graphite, height:28)
+                draw(page.1, y:80, font:UIFont(name:"Georgia",size:32) ?? .systemFont(ofSize:32), color:StudyAppearance.deep, height:60)
+                StudyAppearance.silver.setFill()
+                cg.fill(CGRect(x:32,y:150,width:416,height:1))
+                draw(page.2, y:178, font:.systemFont(ofSize:23,weight:.medium), color:StudyAppearance.deep, height:92)
+                draw(page.3, y:274, font:.systemFont(ofSize:19), color:StudyAppearance.graphite, height:160)
+                if index == 2 {
+                    cg.saveGState()
+                    let origin=CGPoint(x:105,y:515), unit:CGFloat=26
+                    cg.setStrokeColor(StudyAppearance.silver.cgColor)
+                    cg.setLineWidth(1)
+                    for column in -2...9 {
+                        let x=origin.x+CGFloat(column)*unit
+                        cg.move(to:CGPoint(x:x,y:365));cg.addLine(to:CGPoint(x:x,y:535))
+                    }
+                    for row in 0...6 {
+                        let y=origin.y-CGFloat(row)*unit
+                        cg.move(to:CGPoint(x:52,y:y));cg.addLine(to:CGPoint(x:365,y:y))
+                    }
+                    cg.strokePath()
+                    cg.setStrokeColor(StudyAppearance.graphite.cgColor);cg.setLineWidth(2)
+                    cg.move(to:CGPoint(x:52,y:origin.y));cg.addLine(to:CGPoint(x:365,y:origin.y))
+                    cg.move(to:CGPoint(x:origin.x,y:535));cg.addLine(to:CGPoint(x:origin.x,y:356));cg.strokePath()
+                    let point=CGPoint(x:origin.x+3*unit,y:origin.y-4*unit)
+                    cg.setFillColor(StudyAppearance.royal.cgColor)
+                    cg.fillEllipse(in:CGRect(x:point.x-5,y:point.y-5,width:10,height:10))
+                    ("P (3, 4)" as NSString).draw(at:CGPoint(x:point.x+9,y:point.y-18),withAttributes:[.font:UIFont.systemFont(ofSize:14,weight:.semibold),.foregroundColor:StudyAppearance.deep])
+                    cg.restoreGState()
+                }
+                draw("Noesis  /  Practice notebook    ·    " + String(index + 1), y:570, font:.systemFont(ofSize:13), color:StudyAppearance.graphite, height:24)
             }
         };return PDFDocument(data:data)
     }
     override func viewDidLayoutSubviews(){
         super.viewDidLayoutSubviews()
         let area=view.bounds.inset(by:view.safeAreaInsets), top=area.minY+48, height=max(1,area.maxY-top)
-        problemLabel.isHidden = area.width < 540
+        let compact = area.width < 540
+        if compactHeader != compact {
+            compactHeader=compact
+            hint.setTitle(compact ? nil : "Hint available",for:.normal)
+            hint.setImage(compact ? UIImage(systemName:"lightbulb") : nil,for:.normal)
+            updateTutorButton()
+        }
+        wordmark.isHidden = area.width < 690
+        problemLabel.isHidden = area.width < 640
         header.spacing = area.width < 540 ? 4 : 10
+        dividerHandle.frame = CGRect(x: 3.5, y: max(0, height * 0.44), width: 3, height: 32)
         header.frame=CGRect(x:area.minX+10,y:area.minY,width:max(1,area.width-20),height:48)
         let content = CGRect(x:area.minX,y:top,width:area.width,height:height)
         var writing = content
@@ -209,6 +312,7 @@ import UniformTypeIdentifiers
         }
         let width=floor(writing.width*split),left=CGRect(x:writing.minX,y:top+44,width:width,height:max(1,writing.height-44))
         resizeReference(to:left)
+        referencePlaceholder.frame=left.insetBy(dx:min(16,left.width/8),dy:0)
         if !initialPDFPosition && left.width>0 {initialPDFPosition=true;restoreReference()}
         learn.frame=left;learnActions.frame=CGRect(x:area.minX,y:top,width:width,height:44)
         divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:writing.height)
@@ -290,10 +394,19 @@ import UniformTypeIdentifiers
         if resize {f.size.width+=d.x;f.size.height+=d.y}else{f.origin.x+=d.x;f.origin.y+=d.y}
         tutorFrame=f;layoutPanel()
     }
+    private func updateTutorButton() {
+        let observing = observingEnabled && online
+        var label = open ? "Tutor" : "Ask"
+        if observing && compactHeader != true {label += " · observing"}
+        ask.setTitle(label,for:.normal)
+        ask.accessibilityLabel = open ? "Close tutor" : "Open tutor"
+        ask.accessibilityValue = observing ? "Quiet observation is on" : nil
+        ask.configuration?.image = UIImage(systemName: observing ? "waveform.bubble" : (open ? "bubble.left.fill" : "bubble.left"))
+    }
     private func setOpen(_ value:Bool){
         guard open != value else{return}
         if !value {showVisual(.hidden)}
-        open=value;panel.isHidden=false
+        open=value;updateTutorButton();panel.isHidden=false
         view.setNeedsLayout();view.layoutIfNeeded()
         if value {panel.alpha=0}
         if !value {tutor.endEditing(true);stopVoice()}
@@ -341,15 +454,26 @@ import UniformTypeIdentifiers
     @objc private func changeTab(){
         let reading = tabs.selectedSegmentIndex == 0
         reference.isHidden = !reading
+        referencePlaceholder.isHidden = !reading || reference.document != nil
         learn.isHidden = reading
-        learnActions.setTitle(reading ? "Reference PDF ▾":"Current problem ▾",for:.normal)
+        let referenceTitle = reference.document == nil ? "Add reference ▾" : "Reference PDF ▾"
+        learnActions.setTitle(reading ? referenceTitle : "Current problem ▾",for:.normal)
         if reading{
-            learnActions.menu=UIMenu(children:[
+            var referenceActions: [UIAction] = [
                 UIAction(title:"Import reference from Files"){[weak self] _ in self?.choosePDF()},
                 UIAction(title:"Study selected PDF text",attributes:reference.currentSelection?.string==nil ? [.disabled]:[]){[weak self] _ in
                     if let self,let text=self.reference.currentSelection?.string {self.event("problem",text);self.setOpen(true)}
                 }
-            ] + savedReferenceActions())
+            ]
+            if showingExampleReference && packet.key == LocalBook.pad.id {
+                referenceActions.append(UIAction(title:"Closest-point practice",image:UIImage(systemName:"angle")){[weak self] _ in
+                    guard let self, let page=self.reference.document?.page(at:2) else{return}
+                    self.reference.go(to:page)
+                    self.event("geometrySample",true)
+                    self.setOpen(true)
+                })
+            }
+            learnActions.menu=UIMenu(children:referenceActions + savedReferenceActions())
         }else{
             var actions=summary.compactMap{ entry -> UIAction? in
                 guard let index=entry["index"] as? Int,let label=entry["prompt"] as? String else{return nil}
@@ -411,7 +535,7 @@ import UniformTypeIdentifiers
         let doc=try LocalLibrary.referenceDocument(from:url)
         guard let data=doc.dataRepresentation() else{throw StudyError.message("Could not read reference.")}
         try data.write(to:folder.appendingPathComponent("reference.pdf"),options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
-        reference.document=doc
+        showingExampleReference=false;reference.document=doc;changeTab()
         if let first=doc.page(at:0){reference.go(to:first)}
         saveReference()
     }
@@ -421,6 +545,11 @@ import UniformTypeIdentifiers
         do{try JSONEncoder().encode(data).write(to:folder.appendingPathComponent("reference-position.json"),options:.atomic)}catch{board.showError(error.localizedDescription)}
     }
     private func restoreReference(){
+        if newSample, !FileManager.default.fileExists(atPath:folder.appendingPathComponent("reference-position.json").path),
+           let page=reference.document?.page(at:2) {
+            reference.go(to:page)
+            return
+        }
         guard let data=try? Data(contentsOf:folder.appendingPathComponent("reference-position.json")),
               let v=try? JSONDecoder().decode([String:Double].self,from:data),let index=v["page"], let doc=reference.document, index >= 0, index < Double(doc.pageCount), index == index.rounded(.down), let page=doc.page(at:Int(index)) else{return}
         if let scale=v["scale"],scale>0 {reference.scaleFactor=scale}
@@ -505,8 +634,8 @@ import UniformTypeIdentifiers
         switch action {
         case "load":
             let state:Any=FileManager.default.fileExists(atPath:stateFile.path) ? try JSONSerialization.jsonObject(with:Data(contentsOf:stateFile)):NSNull()
-            let message=send != nil && source==nil ? "This library build has no confirmed tutor page number for this page. For the live tutor, open page 1 of a synced notebook." : "Open Tutor connection on the home screen to connect the live tutor."
-            loaded=true;return ["initialReviewProblemID":initialReviewProblemID as Any? ?? NSNull(),"tools":tutorTools,"speech":voice.settings,"sourceMessage":message,"state":state,"key":packet.key,"sample":packet.key=="local-writing-pad","source":source as Any? ?? NSNull()]
+            let message=send != nil && source==nil ? "This library build has no confirmed tutor page number for this page. For the live tutor, open page 1 of a synced notebook." : "For live replies, open Library actions in the library and choose Tutor connection."
+            loaded=true;return ["initialReviewProblemID":initialReviewProblemID as Any? ?? NSNull(),"tools":tutorTools,"speech":voice.settings,"sourceMessage":message,"state":state,"key":packet.key,"sample":showingExampleReference ? "projection" as Any : false as Any,"source":source as Any? ?? NSNull()]
         case "save":
             guard let text=a["snapshot"] as? String else{throw NotebookError.invalidPage}
             try await withCheckedThrowingContinuation { (c:CheckedContinuation<Void,Error>) in disk.async{
@@ -529,7 +658,7 @@ import UniformTypeIdentifiers
             if learn.text != note { learn.text=note };hint.isHidden=a["hint"] as? Bool != true
             heading.text = a["pending"] as? Bool == true ? "Tutor · thinking…" : "Tutor"
             observingEnabled=a["observing"] as? Bool == true && a["paused"] as? Bool != true
-            ask.setTitle(observingEnabled && online ? "Ask · observing":"Ask",for:.normal);changeTab();return true
+            updateTutorButton();changeTab();return true
         case "readReferenceSelection":
             guard let selection=reference.currentSelection, let text=selection.string?.trimmingCharacters(in:.whitespacesAndNewlines),
                   !text.isEmpty, let document=reference.document, let page=selection.pages.first else {return NSNull()}

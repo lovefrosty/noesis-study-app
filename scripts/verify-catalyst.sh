@@ -42,7 +42,7 @@ folder, name = sys.argv[1:]
 PY
   if [[ "$check" == "WorkspaceCheck" ]]; then
     flags+=(-D NOESIS_UI_QA)
-    controllers+=(App/NoesisApp.swift App/LocalLibrary.swift App/TutorConnection.swift App/StudyVoice.swift App/StudyWorkspace.swift App/PencilBoardController.swift)
+    controllers+=(App/StudyAppearance.swift App/NoesisApp.swift App/LocalLibrary.swift App/TutorConnection.swift App/StudyVoice.swift App/StudyWorkspace.swift App/PencilBoardController.swift)
   fi
   swiftc "${flags[@]}" "${controllers[@]}" Sources/NoesisCore/*.swift "Tests/Native/$check.swift" -o "$bundle/MacOS/$check"
   codesign -s - --force "$scratch/$check.app"

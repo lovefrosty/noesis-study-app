@@ -2,18 +2,33 @@
 
 Noesis is a local-first iPad study workspace. Read a reference beside a PencilKit notebook, circle a handwritten step, and ask a tutor about it while you keep writing. A learning graph connects problems to topics, original attempts, tutor assistance, corrections, and later reviews.
 
+[![Noesis on iPad with a projection problem, PencilKit diagram and docked tutor](docs/screens/landscape/09-projection-preview.png)](docs/reference-screens.md)
+
+## Present the study workflow
+
+Choose **Try a sample** to open the projection problem in a new library. Sketch the point on the writing page, tap **Ask**, then select **View closest-point animation**. In an existing sample notebook, choose **Reference PDF → Closest-point practice** to revisit it. The tutor stays alongside the page. **Expand** enlarges the lesson and **Collapse** returns to the same position. Find the problem and its recorded visual assistance under **Learning graph** in the library.
+
+For a computer presentation, open the generated **Noesis-Review.html** file. Choose **Present** for a clean walkthrough or **Annotate** to pin feedback. The notebook and graph screens are native captures with synthetic work. The lesson player runs locally with its video, still frames and distance simulation. The file can be shared as an attachment.
+
+To reproduce the walkthrough on an Apple silicon Mac, capture the native screens, then bundle them with the offline lesson.
+
+```sh
+NOESIS_QA_SCREENSHOTS="$PWD/dist/review-captures" bash scripts/verify-catalyst.sh
+python3 scripts/package-review.py dist/review-captures dist/Noesis-Review.html
+```
+
 ## Run on an iPad
 
 You need iPadOS 18 or later. For a Home Screen installation, open `Noesis.xcodeproj` in Xcode on a Mac, select your signing team under **Signing & Capabilities**, choose the paired iPad, and run the **Noesis** scheme. Use a bundle identifier available to your team if Xcode prompts you. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.5.2.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
+To try this candidate in Swift Playground, run `bash scripts/package-playground.sh`, transfer `dist/Noesis-iPad-0.6.0.zip` to the iPad, unzip in Files, then open and run `Noesis.swiftpm`. A standalone installation and Playground have separate local libraries. Use a notebook backup to move between them.
 
 ## A first study session
 
 1. Choose **Open a handout** and pick a PDF, image or UTF-8 text file, or tap **Try a sample**. You can start with Apple Pencil offline.
 2. Read the reference on the left and write on the right. To name the problem, use **Learn → Current problem**. **Ask → Circle work** shows the region the tutor can see. Keep writing while the answer arrives.
 3. Inside **Ask**, choose a hint, a check, an explanation, or the full solution under **Study actions**. Expand **About this reply** to inspect its source and help level. Choose **Explain the formula** to see the relationship, its symbols and why it applies. The **Tools** menu enables the voice, practice and demo shortcuts.
-4. Close the notebook. **Continue studying** reopens the problem. When a review is due, **Retry a problem** opens a new attempt tied to the original. The learning graph is under **Library actions**.
+4. Tap **Library** to leave the notebook. **Continue studying** reopens the problem. When a review is due, **Retry a problem** opens a new attempt tied to the original. Open **Learning graph** from the library.
 
 ## The live tutor
 
@@ -44,7 +59,7 @@ npm run test:browser
 
 Run `bash scripts/verify.sh` with full Xcode selected for Swift core tests and a simulator build. On an Apple silicon Mac, `bash scripts/verify-catalyst.sh` exercises native ink recovery, PDF and tutor continuity, and export with synthetic data.
 
-This branch contains the 0.5.2 candidate, build 8. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
+This branch contains the 0.6.0 candidate, build 9. The public release page may list an earlier build. [Architecture](ARCHITECTURE.md) · [Five-tester acceptance guide](docs/beta-acceptance.md)
 
 ### Spoken replies on iPad
 

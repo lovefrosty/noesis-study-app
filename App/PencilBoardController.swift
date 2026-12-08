@@ -31,9 +31,10 @@ import PDFKit
     }
     required init?(coder: NSCoder) {fatalError("Use init(packet:commit:close:)")}
     override func viewDidLoad() {
-        super.viewDidLoad();title=localPaper ? packet.title:"Page \(packet.page)";view.backgroundColor=UIColor(hex:"#fffefb")
-        navigationItem.leftBarButtonItem=UIBarButtonItem(title:"Pen tools",style:.plain,target:self,action:#selector(toggleTools))
-        doneButton.title = localPaper ? "Close" : "Save & close"
+        super.viewDidLoad();title=localPaper ? packet.title:"Page \(packet.page)";view.backgroundColor=StudyAppearance.snow
+        navigationItem.leftBarButtonItem=UIBarButtonItem(image:UIImage(systemName:"pencil.tip.crop.circle"),style:.plain,target:self,action:#selector(toggleTools))
+        navigationItem.leftBarButtonItem?.accessibilityLabel="Pen tools"
+        doneButton.title = localPaper ? "Library" : "Save & close"
         doneButton.target=self;doneButton.action=#selector(done)
         let more=UIBarButtonItem(image:UIImage(systemName:"ellipsis.circle"), menu: UIMenu(children:[
             UIAction(title:"Share this page", image:UIImage(systemName:"square.and.arrow.up")){[weak self] _ in self?.previewPage()},
@@ -45,6 +46,9 @@ import PDFKit
         ]))
         navigationItem.rightBarButtonItems=[doneButton,more]
         background.isUserInteractionEnabled=false;background.clipsToBounds=true;view.addSubview(background);background.addSubview(pageImage)
+        pageImage.backgroundColor=StudyAppearance.paper
+        pageImage.layer.borderWidth=0.5
+        pageImage.layer.borderColor=StudyAppearance.silver.cgColor
         if let bytes=Data(base64Encoded:String(packet.image.dropFirst("data:image/png;base64,".count))) {pageImage.image=UIImage(data:bytes)}
         canvas.delegate=self;canvas.backgroundColor = .clear;canvas.isOpaque=false;canvas.drawingPolicy = .pencilOnly
         canvas.overrideUserInterfaceStyle = .light
@@ -69,6 +73,15 @@ import PDFKit
         picker.showsDrawingPolicyControls=false
         picker.colorUserInterfaceStyle = .light
         if localPaper {picker.stateAutosaveName=nil}
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = StudyAppearance.snow
+        appearance.shadowColor = StudyAppearance.silver
+        appearance.titleTextAttributes = [.foregroundColor: StudyAppearance.deep]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        navigationItem.compactAppearance = appearance
+        navigationController?.navigationBar.tintColor = StudyAppearance.royal
         navigationController?.navigationBar.overrideUserInterfaceStyle = .light
         picker.addObserver(canvas)
         status.font = .preferredFont(forTextStyle:.caption1);status.textColor = .secondaryLabel;status.textAlignment = .center

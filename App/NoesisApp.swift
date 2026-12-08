@@ -56,68 +56,136 @@ struct NoesisHome: View {
         books.filter { $0.id != overview.lastBook?.id && $0.id != LocalBook.pad.id }
     }
 
+    private var featuredBook: LocalBook { overview.lastBook ?? .pad }
+
+    private var cover: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image(systemName: "book.pages").font(.title2)
+            Spacer(minLength: 0)
+            if let image = overview.thumbnail {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 76)
+            } else if overview.lastBook == nil {
+                Canvas { context, size in
+                    let origin=CGPoint(x:9,y:size.height-8)
+                    var axes=Path()
+                    axes.move(to:CGPoint(x:origin.x,y:1));axes.addLine(to:origin)
+                    axes.addLine(to:CGPoint(x:size.width-2,y:origin.y))
+                    context.stroke(axes,with:.color(Color(uiColor:StudyAppearance.graphite)),lineWidth:1.5)
+                    let p=CGPoint(x:size.width*0.62,y:size.height*0.24)
+                    context.fill(Path(ellipseIn:CGRect(x:p.x-3,y:p.y-3,width:6,height:6)),with:.color(Color(uiColor:StudyAppearance.royal)))
+                    context.draw(Text("P").font(.caption),at:CGPoint(x:p.x+11,y:p.y-3))
+                }.frame(height:60)
+            } else {
+                Text(featuredBook.title).font(.system(.title3,design:.serif,weight:.semibold)).lineLimit(3)
+            }
+            Rectangle().frame(height: 1).opacity(0.35)
+        }
+        .foregroundStyle(Color(uiColor: StudyAppearance.deep))
+        .padding(16).padding(.leading, 7)
+        .frame(width: 132, height: 162, alignment: .leading)
+        .background(Color(uiColor: StudyAppearance.snow))
+        .overlay(alignment: .leading) {
+            Rectangle().fill(StudyAppearance.accent).frame(width: 6).padding(.leading, 6)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 5)
+        .accessibilityHidden(true)
+    }
+
+    private var featuredText: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(overview.lastBook == nil ? "Sample notebook" : "Continue studying")
+                .font(.subheadline.weight(.medium)).foregroundStyle(StudyAppearance.accent)
+            Text(overview.lastBook == nil ? "Find the closest point" : featuredBook.title)
+                .font(.system(.largeTitle, design: .serif, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            if let prompt = overview.lastProblem, !prompt.isEmpty {
+                Text(prompt).font(.body).foregroundStyle(StudyAppearance.accent).lineLimit(3)
+            }
+            Label(overview.lastBook == nil ? "Try a sample" : "Open notebook", systemImage: "arrow.right")
+                .labelStyle(.titleAndIcon).font(.headline).padding(.top, 8)
+        }
+    }
+
+    private var featuredNotebook: some View {
+        Button { open(featuredBook) } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 30) {
+                    cover
+                    featuredText.frame(minWidth: 216, maxWidth: .infinity, alignment: .leading)
+                }
+                featuredText.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(LinearGradient(colors: [StudyAppearance.librarySurface, Color(uiColor: StudyAppearance.deep)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(StudyAppearance.accent.opacity(0.32)) }
+        .accessibilityHint("Opens the notebook for writing")
+    }
+
+    private func libraryRow(_ title: String, symbol: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).foregroundStyle(StudyAppearance.accent).frame(width: 26)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline)
+                    if let detail {Text(detail).font(.subheadline).foregroundStyle(StudyAppearance.accent)}
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+            }
+            .frame(minHeight: 48).padding(.horizontal, 14).padding(.vertical, 6).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                if let book = overview.lastBook {
-                    Section("Continue studying") {
-                        Button { open(book) } label: {
-                            HStack(spacing: 16) {
-                                Group {
-                                    if let image = overview.thumbnail {
-                                        Image(uiImage: image).resizable().scaledToFit()
-                                    } else {
-                                        Image(systemName: "book.closed").font(.title).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .frame(width: 64, height: 76)
-                                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(book.title).font(.headline)
-                                    if let problem = overview.lastProblem, !problem.isEmpty {
-                                        Text(problem).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
-                                    }
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 6).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens your notebook at the current problem")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Study library").font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        Label("Stored on this iPad", systemImage: "internaldrive")
+                            .font(.subheadline).foregroundStyle(StudyAppearance.accent)
                     }
-                }
-                if let review = overview.nextReview {
-                    Section("Ready for review") {
-                        Button { open(review.book, reviewing: review.problemID) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label("Retry a problem", systemImage: "arrow.counterclockwise").font(.headline)
-                                Text(review.prompt).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Button { choose(.handout) } label: {
+                        Label("Open a handout", systemImage: "doc.badge.plus")
+                            .font(.headline).padding(.horizontal, 18).frame(minHeight: 46)
+                    }.buttonStyle(.plain)
+                        .foregroundStyle(Color(uiColor: StudyAppearance.deep))
+                        .background(StudyAppearance.accent, in: Capsule())
+                        .accessibilityHint("Choose a PDF, image or text file")
+                    featuredNotebook
+                    if let review = overview.nextReview {
+                        libraryRow("Retry a problem", symbol: "arrow.counterclockwise", detail: review.prompt) {
+                            open(review.book, reviewing: review.problemID)
+                        }.background(StudyAppearance.librarySurface, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    if !otherBooks.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Your notebooks").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                            ForEach(otherBooks) { book in
+                                libraryRow(book.title, symbol: "book.closed") { open(book) }
+                                Divider().overlay(StudyAppearance.accent.opacity(0.35))
                             }
                         }
                     }
+                    libraryRow("Learning graph", symbol: "point.3.connected.trianglepath.dotted",
+                               detail: "Topics, attempts and reviews") { showingHistory = true }
+                        .background(StudyAppearance.librarySurface, in: RoundedRectangle(cornerRadius: 12))
                 }
-                Section {
-                    Button("Open a handout", systemImage: "doc.badge.plus") { choose(.handout) }
-                    if overview.lastBook == nil {
-                        Button("Try a sample", systemImage: "pencil.and.outline") { open(.pad) }
-                    }
-                } footer: {
-                    if overview.lastBook == nil {
-                        Text("Choose a PDF, image, or text file. Your notebook stays on this iPad.")
-                    }
-                }
-                if !otherBooks.isEmpty {
-                    Section("Your notebooks") {
-                        ForEach(otherBooks) { book in
-                            Button(book.title) { open(book) }
-                        }
-                    }
-                }
+                .padding(.horizontal, 22).padding(.vertical, 24)
+                .frame(maxWidth: 740).frame(maxWidth: .infinity)
             }
+            .foregroundStyle(StudyAppearance.foreground)
+            .background(StudyAppearance.libraryBackground)
             .navigationTitle("Noesis")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color(uiColor: StudyAppearance.deep), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationDestination(isPresented: $showingHistory) { HistoryView(books: books) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -126,7 +194,6 @@ struct NoesisHome: View {
                         if overview.lastBook != nil && overview.lastBook?.id != LocalBook.pad.id {
                             Button("Open writing pad", systemImage: "pencil.and.outline") { open(.pad) }
                         }
-                        Button("Learning graph", systemImage: "point.3.connected.trianglepath.dotted") { showingHistory = true }
                         Button("Tutor connection", systemImage: "link") { connecting = true }
                         Divider()
                         ShareLink(item: Self.inviteURL) { Label("Invite someone to Noesis", systemImage: "person.badge.plus") }
@@ -134,7 +201,7 @@ struct NoesisHome: View {
                         Button("Restore a backup", systemImage: "square.and.arrow.down") { choose(.backup) }
                         Button("Import saved writing pad", systemImage: "doc") { choose(.pad) }
                     } label: {
-                        Label("Library actions", systemImage: "ellipsis.circle")
+                        Label("Library actions", systemImage: "ellipsis.circle").foregroundStyle(StudyAppearance.accent)
                     }
                 }
             }

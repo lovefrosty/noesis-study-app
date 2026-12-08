@@ -1,13 +1,66 @@
-:root{color-scheme:light dark;font:16px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;color:#292a2b;background:#f8f7f3}*{box-sizing:border-box}body{margin:0}main{padding:10px 14px 14px}h1{font:600 19px/1.25 Georgia,serif;margin:0 0 12px}p{white-space:pre-wrap;overflow-wrap:anywhere}article{border-top:1px solid #aaa5;padding:8px 0}article p{margin:3px 0}small,label,figcaption,#status,.quiet{font-size:13px}label{display:block;margin:8px 0 4px}textarea{width:100%;resize:vertical;border-radius:8px;background:transparent;color:inherit;padding:8px;font:inherit;border:1px solid #8889}.actions{display:flex;gap:4px;flex-wrap:wrap}button,summary{font:inherit;font-size:14px;color:inherit;min-height:44px;cursor:pointer}button{background:transparent;border:0;border-radius:8px;padding:3px 8px}button:disabled{opacity:.45}#ask{background:#375e94;color:white;padding-inline:15px}summary{padding-top:11px}figure{margin:6px 0}img{max-height:110px;max-width:100%;object-fit:contain;background:#fff}#status{margin:2px 0}#history{max-height:34vh;overflow:auto;overscroll-behavior:contain}.quiet{color:#465d79}button:focus-visible,textarea:focus-visible{outline:2px solid #688dbb}@media(prefers-color-scheme:dark){:root{background:#242527;color:#f1ede5}.quiet{color:#a9c3df}}
-
-[hidden]{display:none!important}select{font:inherit;min-height:44px}
-article details{margin-top:4px}article details summary{font-size:13px;color:#465d79}article details small{display:block;padding:0 0 6px 10px}
-@media(prefers-color-scheme:dark){article details summary{color:#a9c3df}}
-
-@supports (font: -apple-system-body) {
-  :root { font: -apple-system-body; line-height: 1.45 }
-  h1 { font: -apple-system-headline }
-  small, label, figcaption, #status, .quiet, article details summary { font-size: .88rem }
-  button, summary { font-size: 1rem }
+:root {
+  color-scheme: light;
+  --royal: #162e70;
+  --deep: #102457;
+  --silver: #c6cfdf;
+  --paper: #f5f7fc;
+  --surface: #fff;
+  --text: #18294c;
+  --secondary: #435373;
+  --line: #78879e;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: var(--text);
+  background: var(--paper);
 }
-#selectionActions button { text-decoration: underline; padding-inline: 0 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #182d60;
+    --surface: #20386b;
+    --text: #f5f7fc;
+    --secondary: #c6cfdf;
+    --line: #8999b5;
+  }
+}
+@supports (font: -apple-system-body) { :root { font: -apple-system-body; line-height: 1.5 } }
+* { box-sizing: border-box }
+body { margin: 0 }
+main { max-width: 48rem; margin: auto; padding: 16px clamp(12px,4vw,24px) 22px; overflow-wrap: anywhere }
+h1 { margin: 0 0 .8rem; font: 500 1.4rem/1.2 Georgia, serif; text-wrap: pretty }
+p { white-space: pre-wrap; margin: .35em 0 }
+button, input, select, textarea { font: inherit; color: inherit; max-width: 100% }
+button, select, summary, input:not([type=checkbox]) { min-height: 44px }
+button { background: transparent; color: var(--text); border: 1px solid transparent; border-radius: 10px; padding: 6px 10px; cursor: pointer }
+button:hover, summary:hover { text-decoration: underline; text-underline-offset: .2em }
+button:disabled { opacity: .55 }
+:focus-visible { outline: 3px solid var(--line); outline-offset: 2px }
+textarea, input:not([type=checkbox]), select {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 8px 10px;
+}
+textarea { display: block; width: 100%; resize: vertical; min-height: 56px }
+textarea::placeholder, input::placeholder { color: var(--secondary); opacity: 1 }
+label { display: block; margin: .6rem 0 .3rem; font-size: .93rem; font-weight: 550 }
+label:has(input[type=checkbox]) { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; min-height: 44px }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--royal) }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 6px }
+#ask, #demo { background: var(--royal); color: #fff; border-color: #8292b2; padding-inline: 15px; font-weight: 600 }
+#demo { margin: .4rem 0; text-align: left }
+#history { max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable }
+#history:empty { display:none }
+article { padding: .65rem .75rem; border-inline-start: 3px solid var(--line); margin-bottom: .5rem; border-radius: 0 8px 8px 0; background: var(--surface) }
+article[data-kind=question] { background: transparent; border-color: var(--line) }
+article > small { font-weight: 600 }
+small, figcaption, #status, .quiet { font-size: .87rem; color: var(--secondary) }
+article p { margin: .25rem 0 }
+article img { max-height: 88px }
+figure { margin: .65rem 0; display: grid; grid-template-columns: minmax(44px,64px) 1fr; gap: 0 10px; align-items: center }
+img { display: block; max-width: 100%; max-height: 96px; object-fit: contain; border-radius: 6px; background: white }
+#crop { grid-row: span 2; border: 1px solid var(--line) }
+#selectionActions button { text-decoration: underline; padding-inline: 0; color: var(--text) }
+details { margin-top: 8px; border-top: 1px solid var(--line) }
+summary { cursor: pointer; padding-block: .6rem; font-weight: 600 }
+article details { margin: 0; border: 0 }
+article details summary { color: var(--secondary); font-size: .88rem; font-weight: 450 }
+#status:not(:empty) { margin-top: .75rem }
+#studyActions[open] > button { display: block; text-align: left }
+[hidden] { display: none !important }

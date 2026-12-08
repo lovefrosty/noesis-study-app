@@ -58,6 +58,7 @@ function render(){
   history.replaceChildren();
   for(const event of problem.events){
     const article=document.createElement('article'),label=document.createElement('small'),text=document.createElement('p');
+    article.dataset.kind=event.kind;
     label.textContent=(displayKinds[event.kind]||event.kind)+(event.origin?' · '+event.origin:'');text.textContent=event.text;
     article.append(label,text);
     if(event.work){const img=document.createElement('img');img.src=event.work.image;img.alt='Work submitted with this attempt';article.append(img);}
@@ -331,6 +332,11 @@ window.studyEvent=async function(kind,v){
     status(q.reviewCue==='changed example'?'Try the new example from memory.':'Retry this same problem from memory.');return;
   }
   if(kind==='topic'){p().topic=String(v).trim().slice(0,150);await save();render();return;}
+  if(kind==='geometrySample'){
+    const existing=state.problems.findIndex(problem=>problem.sampleID==='closest-point.v1');
+    if(existing>=0){if(existing!==state.index)switchTo(existing);return;}
+    S.add(state,S.geometrySample());switchTo(state.index);return;
+  }
   if(kind==='problem'){const prompt=String(v).trim().slice(0,1500);if(prompt){S.add(state,S.problem(prompt));switchTo(state.index);}return;}
   if(kind==='hint'){if(hintText)await dispatch('hint');return;}
   if(kind==='dictation'){
@@ -424,7 +430,11 @@ $('observe').onclick=()=>{state.paused=!state.paused;observation.reset();if(stat
     $('speechVoice').replaceChildren(...config.speech.choices.map(c=>new Option(c.label,c.id)));
     $('speechVoice').value=config.speech.choice;
   }
-  source=config.source;sourceMessage=config.sourceMessage||sourceMessage;state=config.state||S.create(config.key,config.sample);
+  source=config.source;
+  sourceMessage=config.sourceMessage||sourceMessage;
+  $('connectionNote').hidden=!!source;
+  if(!source)$('connectionNote').textContent='Offline study. '+sourceMessage;
+  state=config.state||S.create(config.key,config.sample);
   if(state.version!==1||state.key!==config.key)throw Error('Saved session could not be opened.');
   state.paused=true;
   metrics=await native('metrics');render();

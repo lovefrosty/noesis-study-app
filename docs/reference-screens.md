@@ -41,3 +41,20 @@ Does the home card identify the notebook and its last problem?
 | Landscape | Portrait | Narrow Split View | Large text |
 | --- | --- | --- | --- |
 | [![Returning in landscape](screens/landscape/05-returning.png)](screens/landscape/05-returning.png) | [![Returning in portrait](screens/portrait/05-returning.png)](screens/portrait/05-returning.png) | [![Returning in narrow](screens/narrow/05-returning.png)](screens/narrow/05-returning.png) | [![Returning in large-type](screens/large-type/05-returning.png)](screens/large-type/05-returning.png) |
+
+## Geometry walkthrough
+
+| Step | Native screen | What to check |
+| --- | --- | --- |
+| 1. Open a handout or sample | [Library](screens/landscape/01-first-launch.png) | The primary action opens a file. The sample and previous notebook share the same location. |
+| 2. Write a prediction | [Notebook](screens/landscape/08-projection-workspace.png) | The imported coordinate diagram, editable ink and tutor draft remain visible. |
+| 3. Inspect the lesson | [Docked lesson](screens/landscape/09-projection-preview.png) | Expanding preserves the same player. Reduced Motion offers still frames. |
+| 4. Revisit the evidence | [Learning graph](screens/landscape/12-learning-evidence.png) | Each visible connection has a labeled row. At accessibility text sizes the list carries all connections. |
+
+The desktop walkthrough opens these screens at three iPad sizes and includes the interactive player. Native capture tests also exercise accessibility text size, local export and restore, plus a new notebook with an empty reference pane.
+
+### Design checks
+
+The shell uses royal blue `#162E70` and the light mid-grey accent `#C6CFDF`. Accent text on the shell measures 8.07:1. Light primary text `#F5F7FC` measures 11.81:1. The accent on the lighter blue panels measures 6.48:1. These pairs exceed the 4.5:1 minimum for normal text. [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+
+The reference, writing surface and dock share the available space on wider windows. In narrow Split View the dock moves below the notebook. Frequent controls stay within reach and secondary actions live in menus. [Apple iPad design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados) · [Apple toolbar guidance](https://developer.apple.com/design/human-interface-guidelines/toolbars)

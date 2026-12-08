@@ -153,12 +153,14 @@ struct TutorConnectionView:View {
     var body:some View {
         NavigationStack {
             Form {
-                Section("Private tutor service") {
-                    Button("Open private invite…"){importing=true}
+                Section {
+                    Button("Open private invite", systemImage: "envelope.open"){importing=true}
+                } header: { Text("Pair with your tutor").foregroundStyle(StudyAppearance.accent) }
+                Section {
                     TextField("HTTPS service address",text:Binding(get:{address},set:{address=$0;token="";pin=nil}))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Tester access code",text:$token)
-                }
+                } header: { Text("Connection details").foregroundStyle(StudyAppearance.accent) }
                 Text("The tutor receives the selected handwriting, your question and recent turns on this problem. Quiet observation can send changed selections when you enable it. Notebook files and learning history stay on this iPad.")
                 if !issue.isEmpty {Text(issue)}
                 Button(connecting ? "Connecting…" : "Connect tutor") {
@@ -176,6 +178,7 @@ struct TutorConnectionView:View {
                     }
                 }.disabled(connecting || address.isEmpty || token.isEmpty)
             }.disabled(connecting)
+             .studyListAppearance()
              .navigationTitle("Tutor connection")
              .toolbar {Button("Close"){dismiss()}.disabled(connecting)}
         }.onAppear {
