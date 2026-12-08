@@ -4,9 +4,9 @@ import UIKit
 /// The shell stays midnight blue around light documents. Menus and system sheets
 /// keep their native appearance and system contrast settings.
 enum StudyAppearance {
-    static let royal = UIColor(hex: "#101C35")
-    static let deep = UIColor(hex: "#090F20")
-    static let raised = UIColor(hex: "#1C2D4B")
+    static let royal = UIColor(hex: "#0D182E")
+    static let deep = UIColor(hex: "#080D1B")
+    static let raised = UIColor(hex: "#182742")
     static let silver = UIColor(hex: "#C6CFDF")
     static let snow = UIColor(hex: "#F5F7FC")
     static let paper = UIColor(hex: "#FFFEFB")

@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --royal: #101c35;
-  --deep: #090f20;
+  --royal: #0d182e;
+  --deep: #080d1b;
   --silver: #c6cfdf;
   --paper: #f5f7fc;
   --surface: #fff;
@@ -16,7 +16,7 @@
   :root {
     color-scheme: dark;
     --paper: var(--royal);
-    --surface: #1c2d4b;
+    --surface: #182742;
     --text: #f5f7fc;
     --secondary: #c6cfdf;
     --line: #8999b5;

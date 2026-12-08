@@ -4,23 +4,26 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Noesis · iPad walkthrough</title>
 <style>
-:root{color-scheme:dark;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#090f20;color:#f5f7fc}
+:root{color-scheme:dark;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#080d1b;color:#f5f7fc}
 *{box-sizing:border-box}body{margin:0}main{width:min(100%,1180px);margin:auto;padding:clamp(10px,2vw,22px)}button,select,textarea{font:inherit}
-button,select{min-height:42px;background:#101c35;color:#f5f7fc;border:1px solid #8799bd;border-radius:10px;padding:5px 12px;cursor:pointer}
-button:hover,select:hover{border-color:#f5f7fc}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true],button[aria-current=page]{background:#c6cfdf;color:#090f20}
+button,select{min-height:42px;background:#0d182e;color:#f5f7fc;border:1px solid #8799bd;border-radius:10px;padding:5px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#f5f7fc}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true],button[aria-current=page]{background:#c6cfdf;color:#080d1b}
 :focus-visible{outline:3px solid #f5f7fc;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){button,select{transition:background-color 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out}}
 header,nav,.tools,.compose,.viewbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 header{justify-content:space-between;margin-bottom:12px}h1{margin:0;font:500 1.22rem Georgia,serif}.viewbar{justify-content:space-between;margin-bottom:9px}
 nav button{border-color:transparent;background:transparent}nav{gap:2px}
-#stage{position:relative;isolation:isolate;overflow:hidden;line-height:0;background:#101c35;margin:auto}
+#stage{position:relative;isolation:isolate;overflow:hidden;line-height:0;background:#0d182e;margin:auto}
 #screen{width:100%;height:auto;display:block}
 #lessonFrame,.hot,.pin,.placing{position:absolute;transform-origin:top left}
-#lessonFrame{border:0;background:#101c35}
+#lessonBacking{position:absolute;background:#0d182e;pointer-events:none}
+#lessonOutline{position:absolute;pointer-events:none;z-index:1;opacity:0;border:1px solid #c6cfdf;border-radius:6px}
+#lessonFrame{border:0;background:#0d182e}
 .hot,.placing{border:0;padding:0;min-height:0;border-radius:0;background:transparent}
 .placing{inset:0;width:100%;height:100%;cursor:crosshair}
-.pin{min-height:0;min-width:0;display:grid;place-items:center;width:26px;height:26px;line-height:1;transform:translate(-50%,-50%);border:2px solid #090f20;background:#fff;color:#090f20;border-radius:50%;padding:0;pointer-events:none;font-weight:700}
+.pin{min-height:0;min-width:0;display:grid;place-items:center;width:26px;height:26px;line-height:1;transform:translate(-50%,-50%);border:2px solid #080d1b;background:#fff;color:#080d1b;border-radius:50%;padding:0;pointer-events:none;font-weight:700}
 #caption{margin:10px 0 0;color:#c6cfdf}
-#editor{margin-top:12px}label{display:block}textarea{width:100%;min-height:60px;margin:4px 0 6px;resize:vertical;padding:8px;color:#090f20;background:#f5f7fc;border-radius:8px}
+#editor{margin-top:12px}label{display:block}textarea{width:100%;min-height:60px;margin:4px 0 6px;resize:vertical;padding:8px;color:#080d1b;background:#f5f7fc;border-radius:8px}
 #notes{padding-inline-start:1.6em;overflow-wrap:anywhere}#notes button{background:transparent;border:0;text-decoration:underline;min-height:32px}
 #status{color:#c6cfdf;min-height:1.45em}#tip{margin:2px 0;color:#c6cfdf}
 [hidden]{display:none!important}.presenting main{max-width:1350px}.presenting #caption,.presenting #edit,.presenting #profile,.presenting #editor{display:none}
@@ -31,7 +34,9 @@ nav button{border-color:transparent;background:transparent}nav{gap:2px}
 <div class="viewbar"><nav aria-label="Study workflow"><button data-view="library">Library</button><button data-view="workspace">Notebook</button><button data-view="lesson">Lesson</button><button data-view="graph">Graph</button></nav>
 <select id="profile" aria-label="iPad layout"><option value="landscape">Landscape</option><option value="portrait">Portrait</option><option value="narrow">Split View</option></select></div>
 <div id="stage"><img id="screen" alt="">
+<div id="lessonBacking" hidden></div>
 <iframe id="lessonFrame" sandbox="allow-scripts" title="Interactive closest-point lesson" allow="fullscreen" hidden></iframe>
+<div id="lessonOutline" aria-hidden="true" hidden></div>
 <button class="hot" id="zoom" aria-label="Expand lesson" hidden></button><button class="hot" id="hide" aria-label="Return to notebook" hidden></button>
 <button class="placing" id="placing" aria-label="Place an edit pin" hidden></button><div id="pins"></div></div>
 <p id="caption"></p>
@@ -65,6 +70,8 @@ function position(element,rect,size){
 function layout(){
   if(!isLesson())return;
   const s=current(),r=s.player,scale=stage.clientWidth/s.stage[2];
+  position(el('lessonBacking'),r,s.stage);
+  position(el('lessonOutline'),r,s.stage);
   frame.style.left=(r[0]*scale)+'px';frame.style.top=(r[1]*scale)+'px';frame.style.width=r[2]+'px';frame.style.height=r[3]+'px';frame.style.transform='scale('+scale+')';
   position(el('zoom'),s.expand,s.stage);position(el('hide'),s.hide,s.stage);
 }
@@ -90,7 +97,7 @@ function render(){
  screen.alt=names[view]+'. '+captions[view];el('caption').textContent=captions[view];
  el('profile').value=profile;
  document.querySelectorAll('[data-view]').forEach(b=>{if(b.dataset.view===(view==='expanded'?'lesson':view))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- frame.hidden=el('zoom').hidden=el('hide').hidden=!isLesson();
+ frame.hidden=el('lessonBacking').hidden=el('lessonOutline').hidden=el('zoom').hidden=el('hide').hidden=!isLesson();
  if(isLesson()&&!lessonLoaded){lessonLoaded=true;frame.srcdoc=data.lesson}
  if(!isLesson()&&lessonLoaded)frame.contentWindow.postMessage('pause','*');
  el('zoom').setAttribute('aria-label',view==='expanded'?'Collapse lesson':'Expand lesson');
@@ -99,9 +106,32 @@ function render(){
  el('present').textContent=presenting?'Exit presentation':'Present';document.body.classList.toggle('presenting',presenting);
  layout();drawNotes();
 }
-function navigate(next){view=next;textStatus('');render();save()}
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function stopViewMotion(){
+ for(const node of [screen,frame,el('lessonOutline')])for(const animation of node.getAnimations())animation.cancel();
+}
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)stopViewMotion()});
+function outlinePosition(){
+ const style=getComputedStyle(el('lessonOutline'));
+ return {left:style.left,top:style.top,width:style.width,height:style.height};
+}
+function navigate(next){
+ if(next===view)return;
+ const resizing=isLesson() && (next==='lesson'||next==='expanded');
+ const from=resizing && !reducedMotion.matches ? outlinePosition() : null;
+ stopViewMotion();
+ view=next;textStatus('');render();save();
+ if(reducedMotion.matches)return;
+ if(from){
+   // Move the outline while the live player's hit targets are already in place.
+   el('lessonOutline').animate([{...from,opacity:0.7},{...outlinePosition(),opacity:0}],{duration:220,easing:'ease-in-out'});
+   frame.animate([{opacity:0.78},{opacity:1}],{duration:180,easing:'ease-out'});
+ }else{
+   screen.animate([{opacity:0.76},{opacity:1}],{duration:180,easing:'ease-out'});
+ }
+}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-el('profile').onchange=e=>{profile=e.target.value;render();save()};
+el('profile').onchange=e=>{stopViewMotion();profile=e.target.value;render();save()};
 el('zoom').onclick=()=>navigate(view==='expanded'?'lesson':'expanded');el('hide').onclick=()=>navigate('workspace');
 el('edit').onclick=()=>{editing=!editing;if(editing&&lessonLoaded)frame.contentWindow.postMessage('pause','*');textStatus('');render()};
 el('placing').onclick=e=>{

@@ -184,6 +184,12 @@ private struct WorkspaceCheckHost:UIViewControllerRepresentable {
         try require(before.origin != panel.frame.origin && before.size != panel.frame.size,"Tutor gesture handlers did not move and resize the panel")
         placement.sendActions(for:.touchUpInside)
         try require(placement.currentTitle == "Float" && web.superview === panel,"Dock switch recreated tutor")
+        // Reopening during the fade must cancel the pending hide and keep the current draft.
+        ask.sendActions(for:.touchUpInside)
+        ask.sendActions(for:.touchUpInside)
+        try await Task.sleep(nanoseconds:300_000_000)
+        try require(!panel.isHidden && panel.isUserInteractionEnabled && panel.alpha == 1,
+                    "A stale dismissal hid the reopened tutor")
         try require(canvas.zoomScale==zoom && canvas.contentOffset==offset,"Writing coordinates changed")
         try require(canvas.drawing.strokes.count==3,"A queued reply replaced ink")
         try require(try await js("return document.getElementById('crop').src") as? String==frozen,"Attachment mutated")

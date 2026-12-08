@@ -36,6 +36,7 @@ import UniformTypeIdentifiers
     private var demoURL: URL?
     private enum VisualPresentation { case hidden, inline, expanded }
     private var visual: VisualPresentation = .hidden
+    private var animateNextPanelLayout = false
     private let visualBar=UIStackView(), expandVisual=UIButton(type:.system)
 
     private let referencePlaceholder = UILabel()
@@ -318,7 +319,18 @@ import UniformTypeIdentifiers
         learn.frame=left;learnActions.frame=CGRect(x:area.minX,y:top,width:width,height:44)
         divider.frame=CGRect(x:area.minX+width,y:top,width:10,height:writing.height)
         nav.view.frame=CGRect(x:divider.frame.maxX,y:top,width:max(1,writing.maxX-divider.frame.maxX),height:writing.height)
-        layoutPanel(dock:dock)
+        let animatePanel = animateNextPanelLayout
+        animateNextPanelLayout = false
+        guard open else { return }
+        if animatePanel && !UIAccessibility.isReduceMotionEnabled {
+            // Only the tutor moves. PencilKit and PDFKit already have their final coordinates.
+            UIView.animate(withDuration:0.22, delay:0,
+                           options:[.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut]) {
+                self.layoutPanel(dock:dock)
+            }
+        } else {
+            layoutPanel(dock:dock)
+        }
     }
 
     private func resizeReference(to frame:CGRect) {
@@ -347,6 +359,7 @@ import UniformTypeIdentifiers
     private func setFloating(_ value:Bool) {
         floating=value
         UserDefaults.standard.set(value,forKey:"study.tutor.floating")
+        animateNextPanelLayout = open
         view.setNeedsLayout()
         view.layoutIfNeeded()
     }
@@ -406,18 +419,38 @@ import UniformTypeIdentifiers
     }
     private func setOpen(_ value:Bool){
         guard open != value else{return}
-        if !value {showVisual(.hidden)}
+        let wasHidden = panel.isHidden
         open=value;updateTutorButton();panel.isHidden=false
+        panel.isUserInteractionEnabled=value
         view.setNeedsLayout();view.layoutIfNeeded()
-        if value {panel.alpha=0}
-        if !value {tutor.endEditing(true);stopVoice()}
-        UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0:0.16,delay:0,options:[.beginFromCurrentState,.allowUserInteraction],animations:{
+        if value && wasHidden {
+            panel.alpha=0
+            if !UIAccessibility.isReduceMotionEnabled {
+                let horizontal = view.bounds.width >= 700 || floating
+                let entry = CABasicAnimation(keyPath:horizontal ? "position.x" : "position.y")
+                entry.isAdditive=true; entry.fromValue=12; entry.toValue=0; entry.duration=0.2
+                entry.timingFunction=CAMediaTimingFunction(name:.easeOut)
+                panel.layer.add(entry,forKey:"tutorEntry")
+            }
+        }
+        if !value {
+            tutor.endEditing(true)
+            stopVoice()
+            if visual != .hidden { demoView.pauseAllMediaPlayback() }
+        }
+        UIView.animate(withDuration:UIAccessibility.isReduceMotionEnabled ? 0:0.18,delay:0,options:[.beginFromCurrentState,.allowUserInteraction,.curveEaseOut],animations:{
             self.panel.alpha=value ? 1:0
-        },completion:{_ in self.panel.isHidden = !self.open})
+        },completion:{finished in
+            guard finished && !self.open else {return}
+            self.panel.isHidden=true
+            self.showVisual(.hidden)
+            UIAccessibility.post(notification:.layoutChanged,argument:self.ask)
+        })
     }
     private func showVisual(_ next:VisualPresentation) {
         guard next != visual else {return}
         let previous=visual
+        let wasOpen=open
         visual=next
         let hidden=next == .hidden
         if next == .expanded {tutor.endEditing(true)}
@@ -435,9 +468,16 @@ import UniformTypeIdentifiers
                 demoView.evaluateJavaScript("if(typeof reportVisualHelp==='function')reportVisualHelp('animation')")
             }
         }
+        animateNextPanelLayout = wasOpen && open
         view.setNeedsLayout()
         view.layoutIfNeeded()
-        UIAccessibility.post(notification:.layoutChanged,argument:hidden ? tutor : expandVisual)
+        if previous == .hidden && wasOpen && !hidden && !UIAccessibility.isReduceMotionEnabled {
+            demoView.alpha = 0
+            UIView.animate(withDuration:0.18, delay:0, options:[.beginFromCurrentState,.allowUserInteraction,.curveEaseOut]) {
+                self.demoView.alpha = 1
+            }
+        }
+        if open { UIAccessibility.post(notification:.layoutChanged,argument:hidden ? tutor : expandVisual) }
     }
     private func refreshTools() {
         toolsButton.menu = UIMenu(title: "Show in workspace", children: OptionalTool.allCases.map { tool in
