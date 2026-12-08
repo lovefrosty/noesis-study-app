@@ -55,6 +55,6 @@ The desktop walkthrough opens these screens at three iPad sizes and includes the
 
 ### Design checks
 
-The shell uses royal blue `#162E70` and the light mid-grey accent `#C6CFDF`. Accent text on the shell measures 8.07:1. Light primary text `#F5F7FC` measures 11.81:1. The accent on the lighter blue panels measures 6.48:1. These pairs exceed the 4.5:1 minimum for normal text. [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+The shell uses midnight blue `#101C35` and the light mid-grey accent `#C6CFDF`. Accent text on the shell measures 10.80:1. Light primary text `#F5F7FC` measures 15.81:1. The accent on the lighter blue panels measures 8.77:1. These pairs exceed the 4.5:1 minimum for normal text. [WCAG contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
 The reference, writing surface and dock share the available space on wider windows. In narrow Split View the dock moves below the notebook. Frequent controls stay within reach and secondary actions live in menus. [Apple iPad design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados) · [Apple toolbar guidance](https://developer.apple.com/design/human-interface-guidelines/toolbars)

@@ -132,7 +132,7 @@ import UniformTypeIdentifiers
         referencePlaceholder.text = "Open a handout to read beside your notes."
         referencePlaceholder.numberOfLines = 0
         referencePlaceholder.textAlignment = .center
-        referencePlaceholder.textColor = StudyAppearance.graphite
+        referencePlaceholder.textColor = StudyAppearance.silver
         referencePlaceholder.font = .preferredFont(forTextStyle:.body)
         referencePlaceholder.adjustsFontForContentSizeCategory = true
         view.addSubview(referencePlaceholder)
@@ -140,7 +140,7 @@ import UniformTypeIdentifiers
         learn.textContainerInset=UIEdgeInsets(top:12,left:10,bottom:12,right:10)
         view.addSubview(learnActions);learnActions.showsMenuAsPrimaryAction=true
         addChild(nav);view.addSubview(nav.view);nav.didMove(toParent:self)
-        reference.backgroundColor = StudyAppearance.silver
+        reference.backgroundColor = StudyAppearance.royal
         learn.backgroundColor = StudyAppearance.paper
         learn.textColor = StudyAppearance.deep
         learnActions.tintColor = StudyAppearance.snow
@@ -157,6 +157,7 @@ import UniformTypeIdentifiers
         let config=WKWebViewConfiguration();config.websiteDataStore = .nonPersistent()
         config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:"study")
         tutor=WKWebView(frame:.zero,configuration:config);tutor.navigationDelegate=self;tutor.isOpaque=false
+        tutor.overrideUserInterfaceStyle = .dark
         tutor.accessibilityIdentifier = "study-tutor"
         panel.addSubview(tutor);panel.addSubview(titleBar);panel.addSubview(grip)
         heading.textColor=StudyAppearance.snow;heading.text="Tutor";heading.adjustsFontForContentSizeCategory=true;heading.font = .preferredFont(forTextStyle:.headline);heading.frame=CGRect(x:12,y:0,width:85,height:44);titleBar.addSubview(heading)

@@ -1,4 +1,4 @@
-:root { color-scheme: dark; font: 16px/1.48 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #162e70; color: #f5f7fc }
+:root { color-scheme: dark; font: 16px/1.48 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #101c35; color: #f5f7fc }
 @supports (font: -apple-system-body) { :root { font: -apple-system-body; line-height: 1.48 } }
 * { box-sizing: border-box }
 body, figure { margin: 0 }
@@ -9,8 +9,8 @@ figure img, video { display: block; width: 100%; aspect-ratio: 16/9; object-fit:
 figcaption { margin: .55rem 0 .85rem; color: #c6cfdf }
 p { margin: .45rem 0 .75rem }
 button, select, summary, input { font: inherit; min-height: 44px; max-width: 100% }
-button, select { color: #f5f7fc; background: #243e7e; border: 1px solid #8799bd; padding: .45rem .75rem; border-radius: 9px; cursor: pointer }
-#attempt, #finish, #compare { background: #c6cfdf; color: #102457; font-weight: 600 }
+button, select { color: #f5f7fc; background: #1c2d4b; border: 1px solid #8799bd; padding: .45rem .75rem; border-radius: 9px; cursor: pointer }
+#attempt, #finish, #compare { background: #c6cfdf; color: #090f20; font-weight: 600 }
 .controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: .65rem }
 #simulation { border-top: 1px solid #8799bd; margin: .7rem 0 }
 #simulation summary { padding: .7rem 0; cursor: pointer }

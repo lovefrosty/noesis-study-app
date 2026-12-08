@@ -75,14 +75,14 @@ import PDFKit
         if localPaper {picker.stateAutosaveName=nil}
         let appearance = UINavigationBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = StudyAppearance.snow
-        appearance.shadowColor = StudyAppearance.silver
-        appearance.titleTextAttributes = [.foregroundColor: StudyAppearance.deep]
+        appearance.backgroundColor = StudyAppearance.deep
+        appearance.shadowColor = StudyAppearance.raised
+        appearance.titleTextAttributes = [.foregroundColor: StudyAppearance.snow]
         navigationItem.standardAppearance = appearance
         navigationItem.scrollEdgeAppearance = appearance
         navigationItem.compactAppearance = appearance
-        navigationController?.navigationBar.tintColor = StudyAppearance.royal
-        navigationController?.navigationBar.overrideUserInterfaceStyle = .light
+        navigationController?.navigationBar.tintColor = StudyAppearance.silver
+        navigationController?.navigationBar.overrideUserInterfaceStyle = .dark
         picker.addObserver(canvas)
         status.font = .preferredFont(forTextStyle:.caption1);status.textColor = .secondaryLabel;status.textAlignment = .center
         status.backgroundColor = .secondarySystemBackground;status.layer.cornerRadius=10;status.clipsToBounds=true;view.addSubview(status)
